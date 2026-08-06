@@ -1,0 +1,246 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { pathToFileURL } = require('node:url');
+const { chromium } = require('playwright');
+const { HTML_PATH } = require('../estrai-core.cjs');
+
+const APP_URL = pathToFileURL(HTML_PATH).href;
+let browser;
+
+test.before(async () => {
+  browser = await chromium.launch({ headless: true });
+});
+
+test.after(async () => {
+  await browser.close();
+});
+
+async function openApp({ reducedMotion = 'no-preference', trackStorage = false } = {}) {
+  const context = await browser.newContext({ reducedMotion, acceptDownloads: true });
+  const page = await context.newPage();
+  const consoleErrors = [];
+  const pageErrors = [];
+
+  page.on('console', message => {
+    if (message.type() === 'error') consoleErrors.push(message.text());
+  });
+  page.on('pageerror', error => pageErrors.push(error.message));
+  await page.addInitScript(({ shouldTrackStorage }) => {
+    if (!sessionStorage.getItem('__diarioTestInitialized')) {
+      localStorage.clear();
+      sessionStorage.setItem('__diarioTestInitialized', 'true');
+    }
+    window.__storageWrites = 0;
+    if (shouldTrackStorage && !Storage.prototype.__diarioTestWrapped) {
+      const originalSetItem = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (...args) {
+        window.__storageWrites += 1;
+        return originalSetItem.apply(this, args);
+      };
+      Storage.prototype.__diarioTestWrapped = true;
+    }
+  }, { shouldTrackStorage: trackStorage });
+  await page.goto(APP_URL);
+  await page.waitForLoadState('networkidle');
+  return { context, page, consoleErrors, pageErrors };
+}
+
+function assertNoBrowserErrors(consoleErrors, pageErrors) {
+  assert.deepEqual(pageErrors, [], `pageerror: ${pageErrors.join(' | ')}`);
+  assert.deepEqual(consoleErrors, [], `console.error: ${consoleErrors.join(' | ')}`);
+}
+
+async function closeCurrentWeekAsPartial(page) {
+  await page.getByRole('tab', { name: 'Settimana', exact: true }).click();
+  await page.locator('#btnChiudiWk').click();
+  await page.locator('#weekDialog[open]').waitFor();
+  await page.locator('#weekEvidence').fill('test://prova-settimana');
+  await page.locator('#weekIncomplete').fill('Restano attività aperte');
+  await page.locator('#weekCriterion').check();
+  await page.locator('input[name=weekDecision][value=parziale]').check();
+  await page.locator('#weekSave').click();
+  await page.locator('#weekDialog').waitFor({ state: 'hidden' });
+}
+
+test('1. boot pulito su file://', { timeout: 20_000 }, async () => {
+  const { context, page, consoleErrors, pageErrors } = await openApp();
+  try {
+    assert.equal(await page.locator('#brandSub').textContent(), 'Smart Industry Engineering · 58 settimane · 398.5 ore');
+    assert.equal(await page.getByRole('tab').count(), 11);
+    assert.equal(await page.locator('[role=tabpanel]').count(), 11);
+    assert.equal(await page.locator('#s-oggi').isVisible(), true);
+    assert.equal(page.url(), APP_URL);
+    assertNoBrowserErrors(consoleErrors, pageErrors);
+  } finally {
+    await context.close();
+  }
+});
+
+test('2. tastiera, selezione e visibilità dei tab', { timeout: 20_000 }, async () => {
+  const { context, page, consoleErrors, pageErrors } = await openApp();
+  try {
+    const oggi = page.getByRole('tab', { name: 'Oggi', exact: true });
+    const settimana = page.getByRole('tab', { name: 'Settimana', exact: true });
+    const config = page.getByRole('tab', { name: 'Impostazioni', exact: true });
+    await oggi.focus();
+    await oggi.press('ArrowRight');
+    assert.equal(await settimana.getAttribute('aria-selected'), 'true');
+    assert.equal(await page.locator('#s-settimana').isVisible(), true);
+    assert.equal(await page.locator('#s-oggi').isHidden(), true);
+    await settimana.press('Home');
+    assert.equal(await oggi.getAttribute('aria-selected'), 'true');
+    assert.equal(await page.locator('#s-oggi').isVisible(), true);
+    await oggi.press('End');
+    assert.equal(await config.getAttribute('aria-selected'), 'true');
+    assert.equal(await page.locator('#s-config').isVisible(), true);
+    assert.equal(await page.locator('main > section:not([hidden])').count(), 1);
+    assertNoBrowserErrors(consoleErrors, pageErrors);
+  } finally {
+    await context.close();
+  }
+});
+
+test('3. completamento richiede criterio o prova visibile', { timeout: 20_000 }, async () => {
+  const { context, page, consoleErrors, pageErrors } = await openApp();
+  try {
+    let firstTask = page.locator('#pianoOggi > li').first();
+    await firstTask.locator('select[data-a=status]').selectOption('done');
+    await page.locator('#toast').waitFor({ state: 'visible' });
+    assert.match(await page.locator('#toast').innerText(), /Per completare conferma il criterio o aggiungi una prova/);
+    assert.equal(await firstTask.locator('select[data-a=status]').inputValue(), 'todo');
+
+    await firstTask.getByRole('button', { name: /^Aggiungi prova a / }).click();
+    await page.locator('#taskDialog[open]').waitFor();
+    await page.locator('#taskEvidenceValue').fill('output verificato dal test browser');
+    await page.locator('#taskEvidenceSave').click();
+    await page.locator('#taskDialog').waitFor({ state: 'hidden' });
+    firstTask = page.locator('#pianoOggi > li').first();
+    await firstTask.locator('select[data-a=status]').selectOption('done');
+    await page.waitForFunction(() => document.querySelector('#pianoOggi > li')?.innerText.includes('Completata'));
+    assert.match(await firstTask.innerText(), /✓ Completata/);
+    assertNoBrowserErrors(consoleErrors, pageErrors);
+  } finally {
+    await context.close();
+  }
+});
+
+test('4. timer non persiste ogni secondo e salva alla pausa', { timeout: 20_000 }, async () => {
+  const { context, page, consoleErrors, pageErrors } = await openApp({ trackStorage: true });
+  try {
+    await page.locator('#pianoOggi > li').first().getByRole('button', { name: /^Lavora su / }).click();
+    const writesBeforeStart = await page.evaluate(() => window.__storageWrites);
+    await page.locator('#btnStart').click();
+    await page.waitForFunction(() => document.querySelector('#clock')?.textContent === '49:56', null, { timeout: 8_000 });
+    assert.equal(await page.evaluate(() => window.__storageWrites), writesBeforeStart);
+    await page.locator('#btnStart').click();
+    await page.waitForFunction(expected => window.__storageWrites > expected, writesBeforeStart);
+    assert.equal(await page.locator('#timerLive').innerText(), 'Timer in pausa.');
+    assertNoBrowserErrors(consoleErrors, pageErrors);
+  } finally {
+    await context.close();
+  }
+});
+
+test('5. dialogo settimana, Esc, ritorno focus e metrica parziale', { timeout: 20_000 }, async () => {
+  const { context, page, consoleErrors, pageErrors } = await openApp();
+  try {
+    await page.getByRole('tab', { name: 'Settimana', exact: true }).click();
+    await page.locator('#btnChiudiWk').click();
+    await page.locator('#weekDialog[open]').waitFor();
+    await page.keyboard.press('Escape');
+    await page.locator('#weekDialog').waitFor({ state: 'hidden' });
+    assert.equal(await page.evaluate(() => document.activeElement?.id), 'btnChiudiWk');
+
+    await closeCurrentWeekAsPartial(page);
+    await page.getByRole('tab', { name: 'Metriche', exact: true }).click();
+    const metrics = await page.locator('#statBox').innerText();
+    assert.match(metrics, /0 \/ 58[\s\S]*settimane complete/i);
+    assert.match(metrics, /1 · 0 · 0[\s\S]*parziali · saltate · sostituite/i);
+    assertNoBrowserErrors(consoleErrors, pageErrors);
+  } finally {
+    await context.close();
+  }
+});
+
+test('6. ripasso nasconde la risposta e aggiorna la coda dopo il voto', { timeout: 40_000 }, async () => {
+  const { context, page, consoleErrors, pageErrors } = await openApp();
+  try {
+    await closeCurrentWeekAsPartial(page);
+    await page.evaluate(() => {
+      const key = 'diarioStudioSI.v3';
+      const state = JSON.parse(localStorage.getItem(key));
+      state.srs.forEach(item => {
+        item.next = '1970-01-01';
+      });
+      localStorage.setItem(key, JSON.stringify(state));
+    });
+    await page.reload();
+    await page.waitForLoadState('networkidle');
+    await page.getByRole('tab', { name: 'Ripasso', exact: true }).click();
+    assert.equal(await page.locator('#srsBox .note').count(), 0);
+    assert.doesNotMatch(await page.locator('#srsBox').innerText(), /Risposta attesa/);
+    const dueBefore = Number((await page.locator('#srsTot').innerText()).match(/· (\d+) in scadenza/)[1]);
+    await page.getByRole('button', { name: 'Confronta con la risposta', exact: true }).click();
+    await page.locator('#srsBox .note').waitFor();
+    const revealed = await page.locator('#srsBox .note').innerText();
+    assert.match(revealed, /Risposta attesa/);
+    assert.ok(revealed.split(/\s+/).length > 8, 'risposta e spiegazione devono contenere testo sostanziale');
+    await page.getByRole('button', { name: 'Ricordata', exact: true }).click();
+    await page.waitForFunction(previous => {
+      const match = document.querySelector('#srsTot')?.textContent.match(/· (\d+) in scadenza/);
+      return match && Number(match[1]) === previous - 1;
+    }, dueBefore);
+    assertNoBrowserErrors(consoleErrors, pageErrors);
+  } finally {
+    await context.close();
+  }
+});
+
+test('7. import corrotto non muta lo storage; export contiene metadata', { timeout: 40_000 }, async () => {
+  const { context, page, consoleErrors, pageErrors } = await openApp();
+  try {
+    const storageBefore = await page.evaluate(() => JSON.stringify({ ...localStorage }));
+    await page.locator('#fileImport').setInputFiles({
+      name: 'corrotto.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from('{ questo non è JSON')
+    });
+    await page.waitForFunction(() => document.querySelector('#toast')?.textContent.startsWith('JSON non valido:'));
+    assert.match(await page.locator('#toast').innerText(), /^JSON non valido:/);
+    assert.equal(await page.evaluate(() => JSON.stringify({ ...localStorage })), storageBefore);
+
+    await page.getByRole('tab', { name: 'Impostazioni', exact: true }).click();
+    const downloadPromise = page.waitForEvent('download');
+    await page.locator('#btnExport').click();
+    const download = await downloadPromise;
+    const stream = await download.createReadStream();
+    const chunks = [];
+    for await (const chunk of stream) chunks.push(chunk);
+    const payload = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+    assert.equal(payload.meta.appVersion, '3.0.0');
+    assert.equal(payload.meta.schemaVersion, 3);
+    assert.match(payload.meta.exportedAt, /^\d{4}-\d{2}-\d{2}T/);
+    assertNoBrowserErrors(consoleErrors, pageErrors);
+  } finally {
+    await context.close();
+  }
+});
+
+test('8. prefers-reduced-motion azzera transizioni e animazioni', { timeout: 20_000 }, async () => {
+  const { context, page, consoleErrors, pageErrors } = await openApp({ reducedMotion: 'reduce' });
+  try {
+    assert.equal(await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches), true);
+    const motion = await page.locator('#btnStart').evaluate(element => {
+      const style = getComputedStyle(element);
+      return {
+        transitionDuration: style.transitionDuration,
+        animationDuration: style.animationDuration
+      };
+    });
+    assert.ok(motion.transitionDuration.split(', ').every(value => value === '0s'), motion.transitionDuration);
+    assert.ok(motion.animationDuration.split(', ').every(value => value === '0s'), motion.animationDuration);
+    assertNoBrowserErrors(consoleErrors, pageErrors);
+  } finally {
+    await context.close();
+  }
+});

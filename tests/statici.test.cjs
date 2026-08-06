@@ -25,6 +25,28 @@ test('tab e pannelli corrispondono 1:1', () => {
   assert.deepEqual(tabs, panels);
 });
 
+test('ruoli ARIA dei tab sono completi e referenzialmente coerenti nel markup statico', () => {
+  const markup = html.slice(0, html.indexOf('<script>'));
+  const ids = new Set([...markup.matchAll(/\bid="([^"]+)"/g)].map(m => m[1]));
+  const tabs = [...markup.matchAll(/<button\b[^>]*\brole="tab"[^>]*>/g)].map(m => m[0]);
+  const panels = [...markup.matchAll(/<section\b[^>]*\brole="tabpanel"[^>]*>/g)].map(m => m[0]);
+
+  assert.equal(tabs.length, 11);
+  assert.equal(panels.length, 11);
+
+  const tabIds = new Set(tabs.map(tag => tag.match(/\bid="([^"]+)"/)[1]));
+  for (const tag of tabs) {
+    const target = tag.match(/\baria-controls="([^"]+)"/);
+    assert.ok(target, `aria-controls mancante in ${tag}`);
+    assert.ok(ids.has(target[1]), `aria-controls punta a id inesistente: ${target[1]}`);
+  }
+  for (const tag of panels) {
+    const owner = tag.match(/\baria-labelledby="([^"]+)"/);
+    assert.ok(owner, `aria-labelledby mancante in ${tag}`);
+    assert.ok(tabIds.has(owner[1]), `aria-labelledby non punta a un tab: ${owner[1]}`);
+  }
+});
+
 test('stringhe incoerenti, DEF e confirm non compaiono', () => {
   for (const bad of ['64 settimane', '700 ore', '1.100–1.300', '{...DEF}', 'confirm(']) assert.equal(html.includes(bad), false, bad);
   assert.equal((script.match(/function\s+W_\s*\(/g) || []).length, 1);
@@ -39,6 +61,20 @@ test('href interni puntano a tab esistenti', () => {
 
 test('offline: nessun modulo ES, fetch o risorsa runtime remota', () => {
   assert.doesNotMatch(html, /<script[^>]+src=|<link[^>]+href=|type=["']module["']|\bfetch\s*\(/);
+});
+
+test('artefatto autonomo: nessun riferimento a dipendenze di sviluppo', () => {
+  for (const forbidden of ['node_modules', 'require(', 'import ', '<script src=', '<link href=']) {
+    assert.equal(html.includes(forbidden), false, forbidden);
+  }
+});
+
+test('nessuna riga del file supera 200 caratteri', () => {
+  const tooLong = html
+    .split(/\r?\n/)
+    .map((line, index) => ({ number: index + 1, length: line.length }))
+    .filter(line => line.length > 200);
+  assert.deepEqual(tooLong, []);
 });
 
 test('URL esterni sono sintatticamente validi e le fonti referenziano R', () => {
