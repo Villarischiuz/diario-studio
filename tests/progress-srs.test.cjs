@@ -62,7 +62,24 @@ test('52 richiami, tutti i tipi rappresentati, risposte non inventate ammesse', 
   const recalls = c.CUR.flatMap(w => w.ric);
   assert.equal(recalls.length, 52);
   assert.deepEqual([...new Set(recalls.map(r => r.recallType))].sort(), ['calcolo', 'codice', 'concetto', 'confronto', 'procedura']);
-  assert.equal(recalls.filter(r => r.expected !== null).length, 15);
-  assert.equal(recalls.filter(r => r.expected === null).length, 37);
   assert.ok(recalls.every(r => r.sourceKeys.every(k => c.R[k])));
+  assert.ok(recalls.every(r => typeof r.q === 'string' && r.q.trim().length > 10), 'ogni richiamo ha una domanda');
+
+  // `expected` è o null (risposta non ancora configurata) o una risposta vera:
+  // la soglia di lunghezza impedisce che un segnaposto passi per risposta.
+  for (const r of recalls) {
+    if (r.expected === null) { assert.equal(r.explanation, null, r.q); continue; }
+    assert.ok(r.expected.length >= 40, 'risposta troppo corta per essere una risposta: ' + r.q);
+    assert.ok(typeof r.explanation === 'string' && r.explanation.length >= 20, 'manca la spiegazione: ' + r.q);
+  }
+
+  // Restano senza risposta solo i richiami riflessivi, che dipendono dall'esperienza
+  // di chi studia e non da un fatto verificabile.
+  // Array.from riporta l'array nel realm del test: il core è caricato in una VM
+  // e un confronto diretto fallirebbe pur avendo la stessa struttura.
+  const senzaRisposta = Array.from(recalls.filter(r => r.expected === null).map(r => r.q));
+  assert.deepEqual(senzaRisposta, [
+    'Quali tre concetti di programmazione ti sono costati più fatica, e perché?',
+    'Quale dimensione di problemi ti può essere affidata oggi, che dodici mesi fa non poteva?'
+  ]);
 });
