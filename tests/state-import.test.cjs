@@ -1,0 +1,75 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { loadCore } = require('./estrai-core.cjs');
+const c = loadCore();
+
+test('createDefaultState restituisce riferimenti annidati indipendenti', () => {
+  const a = c.createDefaultState('2026-08-03');
+  const b = c.createDefaultState('2026-08-03');
+  a.giorni.push(0); a.ore.sprint = 1; a.srs.push({ id: 'x' });
+  a.gates['0'].prove['0'] = true; a.euristiche.srsIntervalli[0] = 99;
+  assert.equal(b.giorni.includes(0), false);
+  assert.equal(b.ore.sprint, 18);
+  assert.equal(b.srs.length, 0);
+  assert.equal(b.gates['0'].prove['0'], undefined);
+  assert.equal(b.euristiche.srsIntervalli[0], 1);
+});
+
+test('migrazione v2 conserva minuti, chiusure, SRS e campi sconosciuti', () => {
+  const v2 = { v: 2, inizio: '2026-08-03', prog: { 'w1.0': 120, 'w1.1': 10 }, chiuse: { 1: '2026-08-09' }, srs: [{ id: 'old', testo: 'Legacy', w: 1, f: 0, step: 0, next: '2026-08-10', st: [] }], custom: { keep: true } };
+  const out = c.migrateV2(v2, '2026-08-06', '2026-08-03');
+  assert.equal(out.schemaVersion, 3);
+  assert.equal(out.task['w1.0'].status, 'done');
+  assert.equal(out.task['w1.0'].migratedCompletion, true);
+  assert.equal(out.task['w1.1'].status, 'doing');
+  assert.equal(out.chiuse['1'].decision, 'completa');
+  assert.equal(out.srs[0].expected, null);
+  assert.equal(out.legacy.custom.keep, true);
+});
+
+test('migrazione v3 è idempotente', () => {
+  const s = c.createDefaultState('2026-08-03');
+  s.task['w1.0'] = c.emptyTask(); s.task['w1.0'].trackedMinutes = 12;
+  const once = c.migrateV2(s, '2026-08-06', '2026-08-03');
+  const twice = c.migrateV2(once, '2026-08-06', '2026-08-03');
+  assert.deepEqual(JSON.parse(JSON.stringify(twice)), JSON.parse(JSON.stringify(once)));
+});
+
+test('import valido accettato; cinque corruzioni rifiutate con errore specifico', () => {
+  const valid = c.createDefaultState('2026-08-03');
+  valid.task['w1.0'] = c.emptyTask();
+  assert.equal(c.validaStato(valid, '2026-08-06').ok, true);
+  const cases = [
+    [[], 'oggetto JSON'],
+    [{ schemaVersion: 99 }, 'Versione schema'],
+    [{ ...valid, task: { 'w1.0': { ...c.emptyTask(), trackedMinutes: 'molti' } } }, 'trackedMinutes'],
+    [{ ...valid, quando: 'x'.repeat(5001) }, '5000 caratteri'],
+    [{ ...valid, revisioni: Array(5001).fill({}) }, '5000 elementi']
+  ];
+  for (const [input, part] of cases) {
+    const before = JSON.stringify(valid);
+    const result = c.validaStato(input, '2026-08-06');
+    assert.equal(result.ok, false);
+    assert.match(result.errori.join(' '), new RegExp(part));
+    assert.equal(JSON.stringify(valid), before);
+  }
+});
+
+test('export contiene metadata richiesti', () => {
+  const p = c.exportPayload(c.createDefaultState('2026-08-03'), '2026-08-06T12:00:00.000Z');
+  assert.equal(p.meta.appVersion, '3.0.0');
+  assert.equal(p.meta.schemaVersion, 3);
+  assert.equal(p.meta.exportedAt, '2026-08-06T12:00:00.000Z');
+  assert.ok(p.state);
+});
+
+test('campi v3 mancanti ricevono default con warning, inclusi oggetti annidati', () => {
+  const result = c.validaStato({ schemaVersion: 3, task: { 'w1.0': {} }, gates: {}, euristiche: {}, baseline: {} }, '2026-08-06', '2026-08-03');
+  assert.equal(result.ok, true);
+  assert.ok(result.warnings.length > 0);
+  assert.equal(result.state.task['w1.0'].trackedMinutes, 0);
+  assert.equal(result.state.task['w1.0'].status, 'todo');
+  assert.deepEqual(Array.from(result.state.euristiche.srsIntervalli), [1, 3, 7, 16, 35, 90]);
+  assert.ok(result.state.gates['0']);
+  assert.ok(result.state.baseline.risposte);
+});
