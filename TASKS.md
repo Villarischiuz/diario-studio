@@ -61,6 +61,32 @@ Verificato da Claude sul filesystem reale, non sulla parola del report — detta
 Riserve minori registrate nella review (nessuna azione richiesta): `S.retro` resta agganciato alla
 settimana di calendario durante un anticipo; `#btnAnticipaWk` disabilitato senza `title` esplicativo.
 
+Ciclo 3 committato: `9d28cdf` (v3.2.0, 7 file, +503/-230).
+
+### Verifica visiva della vista fusa (Playwright, post-commit)
+
+L'estensione Chrome non era connessa, quindi ho ispezionato il file con Playwright headless
+(`file:///D:/Desktop/LAVORO/futuro/diario-studio.html`, screenshot in scratchpad):
+
+- 10 tab renderizzati, nessun "Calendario"; griglia con tutte e 58 le celle cliccabili.
+- Cliccando la settimana 20 il pannello passa alla fase "Primo semestre — consolidare" (S8–S20) e
+  mostra gate di fase con checkbox ed evidenza, task, deliverable e il bottone
+  "Apri nella vista Settimana". Traguardi (6) e Cronologia revisioni presenti in fondo.
+- Nessun errore JS in console.
+
+### Bugfix trovato durante la verifica — preesistente, non del ciclo 3
+
+L'evidenziazione del tab attivo restava sempre su "Oggi" qualunque tab si aprisse (segnalato anche
+dall'utente). Causa: `vaiA()` aggiornava solo `aria-selected`, mentre il CSS (riga 64) evidenzia
+`nav.tabs button[aria-current="true"]`, attributo scritto fisso nel markup su "Oggi" e mai spostato.
+Difetto identico in `4bc62a9` e nei commit precedenti, quindi non una regressione del ciclo 3.
+
+Correzione: una riga in `vaiA()` che sposta anche `aria-current`. Verificato su tutti e 10 i tab
+(evidenziazione e pannello visibile coincidono col tab cliccato); `npm test` 47/47 e
+`npm run test:browser` 12/12 restano verdi, 0 righe oltre 200 caratteri.
+
 ### Non fatto
 
-- Commit del lavoro del ciclo 3 (in attesa di via libera dell'utente).
+- Commit del bugfix `aria-current` (in attesa di via libera dell'utente).
+- Test di regressione dedicato all'evidenziazione del tab attivo (la suite non lo copriva: il bug è
+  passato inosservato per tre cicli).

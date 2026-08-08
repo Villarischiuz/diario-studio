@@ -8141,6 +8141,8 @@ function vaiA(name, focus = false) {
   $$("[role=tab]").forEach((b) => {
     const on = b.dataset.t === name;
     b.setAttribute("aria-selected", String(on));
+    // il CSS evidenzia il tab attivo su aria-current, va spostato insieme alla selezione
+    b.setAttribute("aria-current", String(on));
     b.tabIndex = on ? 0 : -1;
   });
   $$("[role=tabpanel]").forEach((p) => (p.hidden = p.id !== "s-" + name));
