@@ -31,8 +31,8 @@ test('ruoli ARIA dei tab sono completi e referenzialmente coerenti nel markup st
   const tabs = [...markup.matchAll(/<button\b[^>]*\brole="tab"[^>]*>/g)].map(m => m[0]);
   const panels = [...markup.matchAll(/<section\b[^>]*\brole="tabpanel"[^>]*>/g)].map(m => m[0]);
 
-  assert.equal(tabs.length, 11);
-  assert.equal(panels.length, 11);
+  assert.equal(tabs.length, 10);
+  assert.equal(panels.length, 10);
 
   const tabIds = new Set(tabs.map(tag => tag.match(/\bid="([^"]+)"/)[1]));
   for (const tag of tabs) {

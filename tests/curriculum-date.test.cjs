@@ -15,12 +15,30 @@ test('curriculum: settimane, ore, fasi, milestone e numerazione', () => {
   assert.deepEqual(Array.from(coverage), Array.from({ length: 58 }, (_, i) => i + 1));
 });
 
-test('la codifica task conserva 145 task, tipi e 133 riferimenti fonte', () => {
+test('la codifica task conserva 145 task, tipi e 140 riferimenti fonte', () => {
   const tasks = c.CUR.flatMap(w => w.tasks.map(c.normalizeTask));
   const counts = Object.fromEntries(['study', 'practice', 'build', 'write', 'review'].map(k => [k, tasks.filter(t => t.type === k).length]));
   assert.equal(tasks.length, 145);
   assert.deepEqual(counts, { study: 44, practice: 53, build: 15, write: 15, review: 18 });
-  assert.equal(tasks.reduce((n, t) => n + t.sources.length, 0), 133);
+  assert.equal(tasks.reduce((n, t) => n + t.sources.length, 0), 140);
+});
+
+test('S2-S7 seguono la mappatura MOOC 2026 approvata', () => {
+  const citations = n => c.weekByNumber(n).tasks
+    .flatMap(c.normalizeTask)
+    .flatMap(t => t.sources)
+    .filter(source => source.k === 'helsinki')
+    .map(source => `${source.d} => ${source.u}`)
+    .join('\n');
+  assert.match(citations(2), /Parte 2, sezione 4: Simple loops => .*part-2/);
+  assert.match(citations(2), /Parte 3, sezioni 1 e 3: Loops with conditions e More loops => .*part-3/);
+  assert.match(citations(3), /Parte 3, sezione 4: Defining functions => .*part-3/);
+  assert.match(citations(3), /Parte 4, sezione 2: More functions => .*part-4/);
+  assert.match(citations(4), /Parte 3, sezione 2: Working with strings => .*part-3/);
+  assert.match(citations(4), /Parte 4, sezioni 4–5: Definite iteration e Print statement formatting => .*part-4/);
+  assert.match(citations(5), /Parte 5, sezioni 3–4: Dictionary e Tuple => .*part-5/);
+  assert.match(citations(6), /Parte 6, sezioni 1–4: Reading files, Writing files, Handling errors, Local and global variables => .*part-6/);
+  assert.match(citations(7), /Parte 7: Modules, Data processing e Creating your own modules => .*part-7/);
 });
 
 test('fine curriculum = inizio + N*7-1 giorni', () => {
@@ -40,6 +58,33 @@ test('date: anno bisestile e passaggi ora legale non spostano la settimana', () 
 test('settimana prima/dopo il percorso viene limitata', () => {
   assert.equal(c.weekForDate('2026-08-03', '2020-01-01'), 1);
   assert.equal(c.weekForDate('2026-08-03', '2030-01-01'), 58);
+});
+
+test('anticipo esplicito resta entro calendario + 1 ed è assorbito dalla data', () => {
+  const state = c.createDefaultState('2026-08-03');
+  assert.deepEqual({ ...c.activeWeekInfo(state, '2026-08-08') }, {
+    calendarWeek: 1,
+    activeWeek: 1,
+    daysAhead: 0,
+    anticipated: false
+  });
+  state.chiuse['1'] = { decision: 'parziale' };
+  assert.equal(c.canAnticipateWeek(state, 1, '2026-08-08'), true);
+  state.anticipoSettimana = 2;
+  assert.deepEqual({ ...c.activeWeekInfo(state, '2026-08-08') }, {
+    calendarWeek: 1,
+    activeWeek: 2,
+    daysAhead: 2,
+    anticipated: true
+  });
+  state.chiuse['2'] = { decision: 'completa' };
+  assert.equal(c.canAnticipateWeek(state, 2, '2026-08-08'), false);
+  assert.deepEqual({ ...c.activeWeekInfo(state, '2026-08-10') }, {
+    calendarWeek: 2,
+    activeWeek: 2,
+    daysAhead: 0,
+    anticipated: false
+  });
 });
 
 test('giorni attivi include correttamente domenica = 0', () => {

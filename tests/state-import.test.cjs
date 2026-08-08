@@ -57,7 +57,7 @@ test('import valido accettato; cinque corruzioni rifiutate con errore specifico'
 
 test('export contiene metadata richiesti', () => {
   const p = c.exportPayload(c.createDefaultState('2026-08-03'), '2026-08-06T12:00:00.000Z');
-  assert.equal(p.meta.appVersion, '3.1.0');
+  assert.equal(p.meta.appVersion, '3.2.0');
   assert.equal(p.meta.schemaVersion, 3);
   assert.equal(p.meta.exportedAt, '2026-08-06T12:00:00.000Z');
   assert.ok(p.state);
@@ -72,4 +72,5 @@ test('campi v3 mancanti ricevono default con warning, inclusi oggetti annidati',
   assert.deepEqual(Array.from(result.state.euristiche.srsIntervalli), [1, 3, 7, 16, 35, 90]);
   assert.ok(result.state.gates['0']);
   assert.ok(result.state.baseline.risposte);
+  assert.equal(result.state.anticipoSettimana, 0);
 });

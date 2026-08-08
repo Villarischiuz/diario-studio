@@ -68,8 +68,8 @@ test('1. boot pulito su file://', { timeout: 20_000 }, async () => {
   const { context, page, consoleErrors, pageErrors } = await openApp();
   try {
     assert.equal(await page.locator('#brandSub').textContent(), 'Smart Industry Engineering · 58 settimane · 398.5 ore');
-    assert.equal(await page.getByRole('tab').count(), 11);
-    assert.equal(await page.locator('[role=tabpanel]').count(), 11);
+    assert.equal(await page.getByRole('tab').count(), 10);
+    assert.equal(await page.locator('[role=tabpanel]').count(), 10);
     assert.equal(await page.locator('#s-oggi').isVisible(), true);
     assert.equal(page.url(), APP_URL);
     assertNoBrowserErrors(consoleErrors, pageErrors);
@@ -219,7 +219,7 @@ test('7. import corrotto non muta lo storage; export contiene metadata', { timeo
     const chunks = [];
     for await (const chunk of stream) chunks.push(chunk);
     const payload = JSON.parse(Buffer.concat(chunks).toString('utf8'));
-    assert.equal(payload.meta.appVersion, '3.1.0');
+    assert.equal(payload.meta.appVersion, '3.2.0');
     assert.equal(payload.meta.schemaVersion, 3);
     assert.match(payload.meta.exportedAt, /^\d{4}-\d{2}-\d{2}T/);
     assertNoBrowserErrors(consoleErrors, pageErrors);
@@ -286,6 +286,55 @@ test('10. 2,5 ore su 18 propongono una sfida applicabile e reversibile', { timeo
     assert.match(await page.locator('#adaptiveSummary').innerText(), /difficoltà extra 1/i);
     await page.locator('#undoAdaptive').click();
     assert.match(await page.locator('#adaptiveSummary').innerText(), /difficoltà extra 0/i);
+    assertNoBrowserErrors(consoleErrors, pageErrors);
+  } finally {
+    await context.close();
+  }
+});
+
+test('11. Percorso fonde griglia, dettaglio, gate, traguardi e revisioni', { timeout: 20_000 }, async () => {
+  const { context, page, consoleErrors, pageErrors } = await openApp();
+  try {
+    assert.equal(await page.getByRole('tab', { name: 'Calendario', exact: true }).count(), 0);
+    await page.getByRole('tab', { name: 'Percorso', exact: true }).click();
+    assert.equal(await page.locator('#grigliaSett > button').count(), 58);
+    assert.equal(await page.locator('#listaFasi details[open]').count(), 1);
+    assert.equal(await page.locator('#listaFasi fieldset').count(), 1);
+    assert.equal(await page.locator('#listaFasi [data-gate]').count() > 0, true);
+    assert.equal(await page.locator('#listaFasi [data-gate-evidence]').count() > 0, true);
+    assert.equal(await page.locator('#milestone > li').count(), 6);
+    assert.match(await page.locator('#revisioniLista').innerText(), /Nessuna revisione registrata/);
+    await page.locator('#grigliaSett [data-week="8"]').click();
+    assert.equal(await page.locator('#grigliaSett [data-week="8"]').getAttribute('aria-pressed'), 'true');
+    assert.match(await page.locator('#listaFasi details summary').innerText(), /S8[\s\S]*Oggetti, per davvero/);
+    assert.match(await page.locator('#listaFasi .deliv').innerText(), /Deliverable[\s\S]*Parte 8/i);
+    assertNoBrowserErrors(consoleErrors, pageErrors);
+  } finally {
+    await context.close();
+  }
+});
+
+test('12. chiusura consente un anticipo esplicito, limitato e reversibile', { timeout: 30_000 }, async () => {
+  const { context, page, consoleErrors, pageErrors } = await openApp();
+  try {
+    await closeCurrentWeekAsPartial(page);
+    assert.equal(await page.locator('#btnAnticipaWk').isEnabled(), true);
+    await page.locator('#btnAnticipaWk').click();
+    assert.match(await page.locator('#wkTitolo').innerText(), /^S2/);
+    assert.match(await page.locator('#anticipoStato').innerText(), /S2[\s\S]*in anticipo[\s\S]*S1/);
+    assert.equal(await page.locator('#btnAnticipaWk').isDisabled(), true);
+    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('diarioStudioSI.v3')).anticipoSettimana), 2);
+
+    await page.getByRole('tab', { name: 'Oggi', exact: true }).click();
+    assert.match(await page.locator('#oggiSott').innerText(), /Settimana 2 di 58/);
+    assert.match(await page.locator('#oggiAnticipo').innerText(), /In anticipo di \d+ giorn/i);
+
+    await page.getByRole('tab', { name: 'Settimana', exact: true }).click();
+    await page.locator('#btnAnnullaAnticipo').click();
+    assert.match(await page.locator('#wkTitolo').innerText(), /^S1/);
+    await page.getByRole('tab', { name: 'Oggi', exact: true }).click();
+    assert.match(await page.locator('#oggiSott').innerText(), /Settimana 1 di 58/);
+    assert.equal(await page.locator('#oggiAnticipo').isHidden(), true);
     assertNoBrowserErrors(consoleErrors, pageErrors);
   } finally {
     await context.close();

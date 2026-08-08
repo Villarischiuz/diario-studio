@@ -146,6 +146,7 @@ ul.tasks li.done .tt{text-decoration:line-through;color:var(--fg3)}
 .wk b{font-size:.85rem;color:var(--fg2);font-weight:600}
 .wk.done{background:var(--acc);border-color:var(--acc)} .wk.done b,.wk.done{color:#fff}
 .wk.now{outline:2px solid var(--acc);outline-offset:1px}
+.wk.selected{box-shadow:inset 0 0 0 2px var(--acc2)}
 .wk.part b{color:var(--acc)}
 .wk i{position:absolute;bottom:3px;height:2px;background:var(--acc);border-radius:2px;display:block}
 .legend{display:flex;gap:1rem;flex-wrap:wrap;font-size:.76rem;color:var(--fg3);margin-top:.7rem}
@@ -261,6 +262,7 @@ fieldset{border:1px solid var(--line);border-radius:var(--r);padding:.75rem;marg
 legend{font-weight:600;padding:0 .3rem}
 .status-badge{display:inline-flex;align-items:center;gap:.25rem;padding:.08rem .45rem;border:1px solid var(--line2);
   border-radius:999px;font-size:.7rem;text-transform:uppercase;letter-spacing:.035em}
+.status-badge[hidden]{display:none}
 .status-badge.done{color:var(--ok);border-color:var(--ok)} .status-badge.blocked{color:var(--bad);border-color:var(--bad)}
 .status-badge.doing{color:var(--acc);border-color:var(--acc)} .status-badge.skipped,.status-badge.replaced{color:var(--fg2)}
 .roadmap{opacity:.78}.roadmap>summary::after{content:" · indicativa: sarà rivista";font-size:.72rem;color:var(--fg3)}
@@ -289,7 +291,6 @@ legend{font-weight:600;padding:0 .3rem}
       <button data-t="settimana" id="tab-settimana" role="tab" aria-controls="s-settimana" aria-selected="false" tabindex="-1">Settimana</button>
       <button data-t="percorso" id="tab-percorso" role="tab" aria-controls="s-percorso" aria-selected="false" tabindex="-1">Percorso</button>
       <button data-t="corsi" id="tab-corsi" role="tab" aria-controls="s-corsi" aria-selected="false" tabindex="-1">Corsi</button>
-      <button data-t="calendario" id="tab-calendario" role="tab" aria-controls="s-calendario" aria-selected="false" tabindex="-1">Calendario</button>
       <button data-t="ripasso" id="tab-ripasso" role="tab" aria-controls="s-ripasso" aria-selected="false" tabindex="-1">Ripasso</button>
       <button data-t="diario" id="tab-diario" role="tab" aria-controls="s-diario" aria-selected="false" tabindex="-1">Diario</button>
       <button data-t="risorse" id="tab-risorse" role="tab" aria-controls="s-risorse" aria-selected="false" tabindex="-1">Risorse</button>
@@ -309,7 +310,10 @@ legend{font-weight:600;padding:0 .3rem}
       <h2 class="sec" id="oggiData">—</h2>
       <p class="muted small" id="oggiSott">—</p>
     </div>
-    <div id="oggiStato"></div>
+    <div>
+      <div id="oggiStato"></div>
+      <div id="oggiAnticipo" class="status-badge doing" style="margin-top:.4rem" hidden></div>
+    </div>
   </div>
 
   <div class="card" id="cardTimer">
@@ -428,6 +432,14 @@ legend{font-weight:600;padding:0 .3rem}
         <p class="small muted" style="margin-top:.7rem">Una settimana è chiusa quando il deliverable esiste su disco, non quando le ore sono finite.</p>
         <button class="btn primary" id="btnChiudiWk" style="margin-top:.7rem;width:100%">Chiudi la settimana</button>
         <p class="small muted" style="margin-top:.5rem">Chiudendola, i richiami entrano nella coda di ripasso spaziato.</p>
+        <div style="margin-top:.8rem;border-top:1px solid var(--line);padding-top:.8rem">
+          <h3>Settimana attiva</h3>
+          <p class="small muted" id="anticipoStato" aria-live="polite">—</p>
+          <div class="row" style="margin-top:.6rem">
+            <button class="btn" id="btnAnticipaWk">Anticipa la prossima</button>
+            <button class="btn ghost" id="btnAnnullaAnticipo" hidden>Annulla anticipo</button>
+          </div>
+        </div>
       </div>
       <div class="card">
         <h3>Da fissare in memoria</h3>
@@ -450,16 +462,28 @@ legend{font-weight:600;padding:0 .3rem}
 
 <!-- ============ PERCORSO ============ -->
 <section id="s-percorso" role="tabpanel" aria-labelledby="tab-percorso" tabindex="0" hidden>
-  <h2 class="sec">Il percorso</h2>
+  <h2 class="sec">Percorso e calendario</h2>
   <p class="lede" id="percorsoLede">Percorso calcolato direttamente dalle attività curricolari.</p>
-  <div id="listaFasi"></div>
+  <div class="card">
+    <div class="weeks" id="grigliaSett"></div>
+    <div class="legend">
+      <span class="l-done">settimana chiusa</span>
+      <span class="l-now">settimana corrente</span>
+      <span>la barretta in basso indica il progresso parziale</span>
+    </div>
+  </div>
+  <div id="listaFasi" aria-live="polite"></div>
+  <div class="card">
+    <h3>Traguardi</h3>
+    <ul id="milestone" style="display:grid;gap:.55rem"></ul>
+  </div>
   <div class="card"><h3>Cronologia revisioni</h3><div id="revisioniLista" class="small muted"></div></div>
 </section>
 
 <!-- ============ CORSI ============ -->
 <section id="s-corsi" role="tabpanel" aria-labelledby="tab-corsi" tabindex="0" hidden>
   <h2 class="sec">Il piano di studi, e cosa non duplicare</h2>
-  <p class="lede">Smart Industry Engineering, A.A. 2025/26 — tutti gli insegnamenti in inglese.
+  <p class="lede">Smart Industry Engineering, A.A. 2026/27 — tutti gli insegnamenti in inglese.
     La colonna che conta è l'ultima: dove il corso si ferma e comincia il tuo lavoro. Duplicare ciò
     che il corso già fa è il modo più rapido di sprecare l'unico tempo che hai.</p>
   <div class="note">
@@ -470,24 +494,6 @@ legend{font-weight:600;padding:0 .3rem}
     non toccheranno.
   </div>
   <div id="listaCorsi"></div>
-</section>
-
-<!-- ============ CALENDARIO ============ -->
-<section id="s-calendario" role="tabpanel" aria-labelledby="tab-calendario" tabindex="0" hidden>
-  <h2 class="sec">Calendario</h2>
-  <p class="lede">Ogni riquadro è una settimana. Il riempimento è la quota di attività completate.</p>
-  <div class="card">
-    <div class="weeks" id="grigliaSett"></div>
-    <div class="legend">
-      <span class="l-done">settimana chiusa</span>
-      <span class="l-now">settimana corrente</span>
-      <span>la barretta in basso indica il progresso parziale</span>
-    </div>
-  </div>
-  <div class="card">
-    <h3>Traguardi</h3>
-    <ul id="milestone" style="display:grid;gap:.55rem"></ul>
-  </div>
 </section>
 
 <!-- ============ RIPASSO ============ -->
@@ -1572,7 +1578,7 @@ const MODI = {
   },
 };
 
-/* Piano di studi ufficiale — Smart Industry Engineering, A.A. 2025/26. Tutto in inglese. */
+/* Piano di studi ufficiale — Smart Industry Engineering, A.A. 2026/27. Tutto in inglese. */
 const CORSI = [
   {
     a: 1,
@@ -1731,12 +1737,10 @@ const CORSI = [
        "tirocinio (6)"),
     cfu: 30,
     taf: "Scelta / Finale",
-    cop: ((("Opzioni coerenti: Smart supply chain management, " +
-           "") +
-          "Sustainability and safety, ") +
-         ("Technologies and methods for energy management, " +
-         "Electric machines and ") +
-         "drives, Electromagnetic compatibility."),
+    cop: (("Opzioni coerenti: Smart supply chain management, " +
+          "Sustainability and safety, Advanced Materials and Manufacturing, ") +
+         ("Technologies and methods for energy management, Electric machines " +
+          "and drives, Electromagnetic compatibility.")),
     gap: "Qui orienti il piano verso il tuo verticale.",
     art: ((("Il progetto costruito nell'estate 2027 è la base " +
            "") +
@@ -1988,9 +1992,14 @@ const CUR = [
         sources: [
           s(
             "helsinki",
-            ("Parte 2, sezioni 1–3: Loops, More loops, Loops " +
-            "and conditionals"),
+            "Parte 2, sezione 4: Simple loops",
             "https://programming-26.mooc.fi/part-2",
+          ),
+          s(
+            "helsinki",
+            ("Parte 3, sezioni 1 e 3: Loops with conditions e " +
+            "More loops"),
+            "https://programming-26.mooc.fi/part-3",
           ),
           s(
             "cs50p",
@@ -2001,13 +2010,19 @@ const CUR = [
       },
       {
         type: "practice",
-        title: "Tutti gli esercizi della Parte 2 sui cicli",
+        title: ("Esercizi su Simple loops (Parte 2) e sui cicli " +
+               "della Parte 3"),
         estimatedHours: 6,
         sources: [
           s(
             "helsinki",
-            "Parte 2 — esercizi",
+            "Parte 2, sezione 4 — esercizi su Simple loops",
             "https://programming-26.mooc.fi/part-2",
+          ),
+          s(
+            "helsinki",
+            "Parte 3, sezioni 1 e 3 — esercizi sui cicli",
+            "https://programming-26.mooc.fi/part-3",
           ),
         ],
       },
@@ -2096,16 +2111,18 @@ const CUR = [
       {
         type: "study",
         title:
-          (("Definire funzioni, parametri, valore di ritorno, " +
-           "") +
-          "ambito delle variabili"),
+          "Definire funzioni, parametri e valore di ritorno",
         estimatedHours: 4,
         sources: [
           s(
             "helsinki",
-            ("Parte 3, sezioni su Functions, Function " +
-            "parameters, Returning a value"),
+            "Parte 3, sezione 4: Defining functions",
             "https://programming-26.mooc.fi/part-3",
+          ),
+          s(
+            "helsinki",
+            "Parte 4, sezione 2: More functions",
+            "https://programming-26.mooc.fi/part-4",
           ),
           s(
             "cs50p",
@@ -2116,13 +2133,19 @@ const CUR = [
       },
       {
         type: "practice",
-        title: "Tutti gli esercizi della Parte 3",
+        title: ("Esercizi su Defining functions (Parte 3) e " +
+               "More functions (Parte 4)"),
         estimatedHours: 6,
         sources: [
           s(
             "helsinki",
-            "Parte 3 — esercizi",
+            "Parte 3, sezione 4 — esercizi sulle funzioni",
             "https://programming-26.mooc.fi/part-3",
+          ),
+          s(
+            "helsinki",
+            "Parte 4, sezione 2 — esercizi sulle funzioni",
+            "https://programming-26.mooc.fi/part-4",
           ),
         ],
       },
@@ -2203,7 +2226,7 @@ const CUR = [
     4,
     0,
     "sprint",
-    "Liste, stringhe, dizionari",
+    "Liste e stringhe",
     (("Le strutture dati con cui rappresenterai " +
      "qualunque cosa: misure, righe, ") +
     "configurazioni."),
@@ -2217,7 +2240,7 @@ const CUR = [
         sources: [
           s(
             "helsinki",
-            "Parte 4, sezione Lists",
+            "Parte 4, sezione 3: Lists",
             "https://programming-26.mooc.fi/part-4",
           ),
         ],
@@ -2229,7 +2252,12 @@ const CUR = [
         sources: [
           s(
             "helsinki",
-            "Parte 4, sezione su strings",
+            "Parte 3, sezione 2: Working with strings",
+            "https://programming-26.mooc.fi/part-3",
+          ),
+          s(
+            "helsinki",
+            "Parte 4, sezione 6: More strings and lists",
             "https://programming-26.mooc.fi/part-4",
           ),
           s(
@@ -2244,32 +2272,34 @@ const CUR = [
       {
         type: "study",
         title:
-          ("Dizionari: chiave-valore, iterazione, quando " +
-          "servono al posto delle liste"),
+          ("Iterazione definita e formattazione dell'output " +
+          "con f-string"),
         estimatedHours: 3.5,
         sources: [
           s(
             "helsinki",
-            "Parte 4, sezione Dictionary",
+            ("Parte 4, sezioni 4–5: Definite iteration e " +
+            "Print statement formatting"),
             "https://programming-26.mooc.fi/part-4",
           ),
         ],
       },
       {
         type: "practice",
-        title: "Tutti gli esercizi della Parte 4",
+        title: ("Esercizi delle sezioni Lists, Definite iteration, " +
+               "Print formatting e More strings and lists"),
         estimatedHours: 6,
         sources: [
           s(
             "helsinki",
-            "Parte 4 — esercizi",
+            "Parte 4, sezioni 3–6 — esercizi",
             "https://programming-26.mooc.fi/part-4",
           ),
         ],
       },
       {
         type: "practice",
-        title: ("Un programma tuo che usa un dizionario per " +
+        title: ("Un programma tuo che usa liste e stringhe per " +
                "contare occorrenze"),
         estimatedHours: 2,
         sources: [],
@@ -2277,23 +2307,9 @@ const CUR = [
     ],
     ((("Esercizi della Parte 4 completati + un contatore " +
       "") +
-     "di occorrenze scritto da ") +
+      "di occorrenze con liste scritto da ") +
     "te."),
     [
-      {
-        q: "Quando usi un dizionario invece di una lista?",
-        expected:
-          (("Un dizionario serve quando i valori sono " +
-           "identificati da chiavi ") +
-          (("significative; una lista quando conta l’ordine o " +
-           "") +
-          "la posizione.")),
-        explanation: ("La struttura deve riflettere come il dato viene " +
-                     "cercato."),
-        sourceKeys: ["helsinki", "pydocs"],
-        recallType: "confronto",
-        rubric: null,
-      },
       {
         q: ("Cosa succede se modifichi una lista mentre la " +
            "stai scorrendo?"),
@@ -2319,60 +2335,50 @@ const CUR = [
     5,
     0,
     "sprint",
-    "File, errori e moduli",
-    (("Da qui in poi i tuoi programmi smettono di " +
-     "essere esercizi: leggono e ") +
-    "scrivono dati reali."),
+    "Strutture dati più complesse",
+    (("Liste avanzate, riferimenti, dizionari e tuple ti " +
+     "permettono di rappresentare ") +
+    "dati più ricchi senza perdere chiarezza."),
     [
       {
         type: "study",
-        title: ("Leggere e scrivere file di testo; il costrutto " +
-               "with"),
+        title: "Liste avanzate: operazioni, metodi e casi limite",
         estimatedHours: 3.5,
         sources: [
           s(
             "helsinki",
-            ("Parte 5, sezioni su Reading files e Writing " +
-            "files"),
+            "Parte 5, sezione 1: More lists",
             "https://programming-26.mooc.fi/part-5",
           ),
           s(
             "pydocs",
-            "Tutorial 7.2: Reading and Writing Files",
-            (("https://docs.python.org/3/tutorial/inputoutput.h" +
-             "tml#reading-and-writing-file") +
-            "s"),
+            "Tutorial 5.1: More on Lists",
+            "https://docs.python.org/3/tutorial/datastructures.html",
           ),
         ],
       },
       {
         type: "study",
         title:
-          ("Eccezioni: try, except, e perché non si scrive " +
-          "mai except generico e vuoto"),
+          ("Riferimenti: alias, mutabilità e copie delle " +
+          "strutture dati"),
         estimatedHours: 3,
         sources: [
           s(
             "helsinki",
-            "Parte 5, sezione Errors",
+            "Parte 5, sezione 2: References",
             "https://programming-26.mooc.fi/part-5",
-          ),
-          s(
-            "pydocs",
-            "Tutorial capitolo 8: Errors and Exceptions",
-            "https://docs.python.org/3/tutorial/errors.html",
           ),
         ],
       },
       {
         type: "study",
-        title: ("Moduli: dividere il codice in più file e " +
-               "importarli"),
+        title: "Dizionari e tuple: scegliere la struttura adatta",
         estimatedHours: 2.5,
         sources: [
           s(
             "helsinki",
-            "Parte 5, sezione sui moduli",
+            "Parte 5, sezioni 3–4: Dictionary e Tuple",
             "https://programming-26.mooc.fi/part-5",
           ),
         ],
@@ -2391,54 +2397,35 @@ const CUR = [
       },
       {
         type: "practice",
-        title: ("Un programma che legge un file di testo e " +
-               "produce un riepilogo"),
+        title: ("Un programma che organizza misure con liste, " +
+               "dizionari e tuple"),
         estimatedHours: 3,
         sources: [
           s(
             "atbs",
-            ("Capitolo 9: Reading and Writing Files — per un " +
-            "secondo punto di vista"),
-            ("https://automatetheboringstuff.com/3e/chapter9.h" +
-            "tml"),
+            ("Capitolo 7: Lists and Tuples — per un secondo " +
+            "punto di vista"),
+            "https://automatetheboringstuff.com/3e/chapter7.html",
           ),
         ],
       },
     ],
-    (("Un programma su più file che legge un file di " +
-     "testo, gestisce gli errori e ") +
-    "scrive un riepilogo."),
+    (("Un programma che rappresenta misure con liste, " +
+     "dizionari e tuple e gestisce ") +
+    "correttamente riferimenti e copie."),
     [
       {
-        q: ("Perché si usa `with open(...)` invece di aprire " +
-           "e chiudere a mano?"),
+        q: "Quando usi un dizionario invece di una lista?",
         expected:
-          ("with chiude il file anche quando il blocco " +
-          "termina per errore."),
-        explanation:
-          ("Il context manager gestisce la risorsa in modo " +
-          "affidabile."),
-        sourceKeys: ["helsinki", "pydocs", "atbs"],
-        recallType: "confronto",
-        rubric: null,
-      },
-      {
-        q: ("Perché `except Exception: pass` è peggio di un " +
-           "programma che si ferma?"),
-        expected:
-          (("Nasconde l'errore invece di gestirlo: il " +
-           "programma prosegue con dati ") +
-          (("incompleti o sbagliati e il difetto emerge molto " +
+          (("Un dizionario serve quando i valori sono " +
+           "identificati da chiavi ") +
+          (("significative; una lista quando conta l’ordine o " +
            "") +
-          "più tardi, lontano dalla ") +
-          ("causa. Un arresto immediato ti dice dove e " +
-          "perché.")),
-        explanation:
-          (("Catturare tutto senza farne nulla distrugge " +
-           "l'informazione diagnostica. Si ") +
-          "cattura l'eccezione specifica che si sa gestire."),
-        sourceKeys: ["helsinki", "pydocs", "atbs"],
-        recallType: "concetto",
+          "la posizione.")),
+        explanation: ("La struttura deve riflettere come il dato viene " +
+                     "cercato."),
+        sourceKeys: ["helsinki", "pydocs"],
+        recallType: "confronto",
         rubric: null,
       },
     ],
@@ -2448,19 +2435,43 @@ const CUR = [
     6,
     0,
     "sprint",
-    "Consolidare, e il vocabolario della fabbrica",
-    (("Una settimana a due binari: si fissa la " +
-     "programmazione e si comincia a ") +
+    "File, errori e vocabolario della fabbrica",
+    (("Una settimana a due binari: si lavora con file ed " +
+     "errori e si comincia a ") +
     ("costruire il lessico che i corsi useranno da " +
     "settembre.")),
     [
       {
         type: "practice",
-        title: ("Esercizi della Parte 6: strutture dati più " +
-               "complesse"),
+        title: ("Parte 6: leggere e scrivere file, gestire errori " +
+               "e distinguere variabili locali e globali"),
         estimatedHours: 5,
         sources: [
-          s("helsinki", "Parte 6", "https://programming-26.mooc.fi/part-6"),
+          s(
+            "helsinki",
+            ("Parte 6, sezioni 1–4: Reading files, Writing files, " +
+            "Handling errors, Local and global variables"),
+            "https://programming-26.mooc.fi/part-6",
+          ),
+          s(
+            "pydocs",
+            "Tutorial 7.2: Reading and Writing Files",
+            (("https://docs.python.org/3/tutorial/inputoutput.h" +
+             "tml#reading-and-writing-file") +
+            "s"),
+          ),
+          s(
+            "pydocs",
+            "Tutorial capitolo 8: Errors and Exceptions",
+            "https://docs.python.org/3/tutorial/errors.html",
+          ),
+          s(
+            "atbs",
+            ("Capitolo 9: Reading and Writing Files — per un " +
+            "secondo punto di vista"),
+            ("https://automatetheboringstuff.com/3e/chapter9.h" +
+            "tml"),
+          ),
         ],
       },
       {
@@ -2534,6 +2545,38 @@ const CUR = [
      "trenta termini + piramide ISA-95 ") +
     "disegnata a memoria."),
     [
+      {
+        q: ("Perché si usa `with open(...)` invece di aprire " +
+           "e chiudere a mano?"),
+        expected:
+          ("with chiude il file anche quando il blocco " +
+          "termina per errore."),
+        explanation:
+          ("Il context manager gestisce la risorsa in modo " +
+          "affidabile."),
+        sourceKeys: ["helsinki", "pydocs", "atbs"],
+        recallType: "confronto",
+        rubric: null,
+      },
+      {
+        q: ("Perché `except Exception: pass` è peggio di un " +
+           "programma che si ferma?"),
+        expected:
+          (("Nasconde l'errore invece di gestirlo: il " +
+           "programma prosegue con dati ") +
+          (("incompleti o sbagliati e il difetto emerge molto " +
+           "") +
+          "più tardi, lontano dalla ") +
+          ("causa. Un arresto immediato ti dice dove e " +
+          "perché.")),
+        explanation:
+          (("Catturare tutto senza farne nulla distrugge " +
+           "l'informazione diagnostica. Si ") +
+          "cattura l'eccezione specifica che si sa gestire."),
+        sourceKeys: ["helsinki", "pydocs", "atbs"],
+        recallType: "concetto",
+        rubric: null,
+      },
       {
         q: ("OEE = Disponibilità × Prestazione × Qualità. " +
            "Cosa misura ciascuno?"),
@@ -2618,15 +2661,14 @@ const CUR = [
       {
         type: "study",
         title:
-          (("Parte 7: introduzione agli oggetti — solo per " +
-           "capire cosa sono quando li ") +
-          "incontri"),
+          ("Parte 7: moduli, elaborazione dati e creazione di " +
+          "moduli propri"),
         estimatedHours: 3,
         sources: [
           s(
             "helsinki",
-            ("Parte 7, sezioni introduttive su classi e " +
-            "oggetti"),
+            ("Parte 7: Modules, Data processing e Creating your " +
+            "own modules"),
             "https://programming-26.mooc.fi/part-7",
           ),
         ],
@@ -5609,7 +5651,7 @@ const PRINCIPI = [
   },
 ];
 
-const APP_VERSION = "3.1.0",
+const APP_VERSION = "3.2.0",
   SCHEMA_VERSION = 3,
   PERSIST_MS = 45000,
   MAX_TASK_MINUTES = 6000;
@@ -5737,6 +5779,32 @@ function curriculumEndDate(inizio) {
 function weekForDate(inizio, data) {
   const n = Math.floor(diffDays(inizio, data) / 7) + 1;
   return Math.min(Math.max(n, 1), totalCurriculumWeeks());
+}
+function activeWeekInfo(state, date) {
+  const calendarWeek = weekForDate(state.inizio, date),
+    requested = Math.floor(Number(state.anticipoSettimana) || 0),
+    nextWeek = Math.min(calendarWeek + 1, totalCurriculumWeeks()),
+    nextStart = addDays(state.inizio, (nextWeek - 1) * 7),
+    daysAhead = nextWeek > calendarWeek ? diffDays(date, nextStart) : 0,
+    anticipated = requested === nextWeek && daysAhead > 0;
+  return {
+    calendarWeek,
+    activeWeek: anticipated ? nextWeek : calendarWeek,
+    daysAhead: anticipated ? daysAhead : 0,
+    anticipated,
+  };
+}
+function canAnticipateWeek(state, week, date) {
+  const info = activeWeekInfo(state, date),
+    n = Number(week);
+  return (
+    !info.anticipated &&
+    info.daysAhead === 0 &&
+    n === info.calendarWeek &&
+    n < totalCurriculumWeeks() &&
+    !!state.chiuse[String(n)] &&
+    diffDays(date, addDays(state.inizio, n * 7)) > 0
+  );
 }
 function isGiornoAttivo(giorni, data) {
   const d = new Date(parseIso(data));
@@ -6091,6 +6159,7 @@ function createDefaultState(inizio = "") {
     allora: "",
     recupero: "",
     wkView: 0,
+    anticipoSettimana: 0,
     task: {},
     extraExercises: {},
     adaptiveProfile: {
@@ -6399,7 +6468,7 @@ function validaStato(input, migrationDate = "1970-01-01", inizio = "") {
       if (raw[k] !== undefined && typeof raw[k] !== "string")
         errors.push("`" + k + "` deve essere una stringa.");
     });
-    ["blocco", "pausa", "wkView"].forEach((k) => {
+    ["blocco", "pausa", "wkView", "anticipoSettimana"].forEach((k) => {
       if (
         raw[k] !== undefined &&
         (typeof raw[k] !== "number" || !Number.isFinite(raw[k]))
@@ -6970,6 +7039,9 @@ function setTracked(n, i, min, save = true) {
 function weekNumber(date = todayIso()) {
   return weekForDate(S.inizio, date);
 }
+function activeWeekNumber(date = todayIso()) {
+  return activeWeekInfo(S, date).activeWeek;
+}
 function openDialog(d, opener) {
   lastDialogOpener = opener || document.activeElement;
   d.showModal();
@@ -7166,7 +7238,7 @@ $("#taskForm").addEventListener("submit", (e) => {
   renderHeaderAnd(activeTab);
 });
 function planToday() {
-  const n = weekNumber(),
+  const n = activeWeekNumber(),
     budget = Math.round(
       ((S.ore[weekByNumber(n).m] || 0) * 60) / Math.max(S.giorni.length, 1),
     ),
@@ -7185,7 +7257,8 @@ function planToday() {
 }
 function renderOggi() {
   const o = todayIso(),
-    n = weekNumber(o),
+    advance = activeWeekInfo(S, o),
+    n = advance.activeWeek,
     w = weekByNumber(n),
     p = planToday(),
     pr = weeklyProgress(S, n);
@@ -7201,6 +7274,13 @@ ${totalCurriculumWeeks()} · \
 ${esc(phaseForWeek(n).nome)} · \
 ${esc(w.tit)}\
 ${isGiornoAttivo(S.giorni, o) ? "" : " · oggi non è un giorno attivo"}`;
+  $("#oggiAnticipo").hidden = !advance.anticipated;
+  $("#oggiAnticipo").textContent = advance.anticipated
+    ? "In anticipo di " +
+      advance.daysAhead +
+      (advance.daysAhead === 1 ? " giorno" : " giorni") +
+      " sul calendario"
+    : "";
   $("#oggiStato").innerHTML =
     S.quando && S.allora
       ? `<div class="small"><b>Quando</b> \
@@ -7386,12 +7466,14 @@ function renderAdaptive(n, estimatedMinutes) {
 }
 function renderSettimana() {
   const n = Math.min(
-      Math.max(S.wkView || weekNumber(), 1),
+      Math.max(S.wkView || activeWeekNumber(), 1),
       totalCurriculumWeeks(),
     ),
     w = weekByNumber(n),
     pr = weeklyProgress(S, n),
-    cl = S.chiuse[n];
+    cl = S.chiuse[n],
+    advance = activeWeekInfo(S, todayIso()),
+    canAdvance = canAnticipateWeek(S, n, todayIso());
   S.wkView = n;
   $("#wkTitolo").textContent = "S" + n + " · " + w.tit;
   $("#wkMeta").innerHTML =
@@ -7420,6 +7502,20 @@ ${hm(pr.trackedMinutes)} registrati`;
   $("#btnChiudiWk").textContent = cl
     ? "Riapri la settimana"
     : "Chiudi la settimana";
+  $("#anticipoStato").textContent = advance.anticipated
+    ? "Stai mostrando S" +
+      advance.activeWeek +
+      " in anticipo di " +
+      advance.daysAhead +
+      (advance.daysAhead === 1 ? " giorno" : " giorni") +
+      " rispetto alla S" +
+      advance.calendarWeek +
+      " del calendario."
+    : canAdvance
+      ? "S" + n + " è chiusa: puoi iniziare esplicitamente S" + (n + 1) + "."
+      : "Settimana attiva allineata alla S" + advance.calendarWeek + " del calendario.";
+  $("#btnAnticipaWk").disabled = !canAdvance;
+  $("#btnAnnullaAnticipo").hidden = !advance.anticipated;
   const ric = $("#wkRichiami");
   ric.innerHTML = (w.ric || []).map((r) => `<li>› \
 ${esc(r.q)}</li>`).join("");
@@ -7466,23 +7562,62 @@ maxlength="5000"></div>`).join("")}</fieldset>`;
 }
 function renderPercorso() {
   const current = weekNumber(),
-    c = $("#listaFasi");
-  $("#percorsoLede").textContent =
-    `\
-${totalCurriculumWeeks()} settimane e \
-${totalCurriculumHours()} ore calcolate dalle attività. Le prossime \
-quattro settimane sono operative; \
-le successive sono indicative.`;
-  c.innerHTML = "";
-  FASI.forEach((f) => {
-    const div = document.createElement("div");
-    div.className = "fase f" + f.id;
-    const cm = closureMetrics({
+    selected = Math.min(
+      Math.max(Number(S.wkView) || current, 1),
+      totalCurriculumWeeks(),
+    ),
+    grid = $("#grigliaSett"),
+    c = $("#listaFasi"),
+    f = phaseForWeek(selected),
+    w = weekByNumber(selected),
+    pr = weeklyProgress(S, selected),
+    cm = closureMetrics({
       chiuse: Object.fromEntries(
         Object.entries(S.chiuse).filter(([n]) => +n >= f.da && +n <= f.a),
       ),
     });
-    div.innerHTML = `<h3><span class="modo \
+  $("#percorsoLede").textContent =
+    `\
+${totalCurriculumWeeks()} settimane e \
+${totalCurriculumHours()} ore calcolate dalle attività. Seleziona una \
+settimana nella griglia per aprirne attività, deliverable e gate di fase.`;
+  grid.innerHTML = "";
+  for (let n = 1; n <= totalCurriculumWeeks(); n++) {
+    const weekProgress = weeklyProgress(S, n),
+      closure = S.chiuse[n],
+      complete = closure && closure.decision === "completa",
+      partial = !complete && (weekProgress.completionRate || closure),
+      b = document.createElement("button");
+    b.className =
+      "wk " +
+      weekByNumber(n).m +
+      (complete ? " done" : "") +
+      (n === current ? " now" : "") +
+      (partial ? " part" : "") +
+      (n === selected ? " selected" : "");
+    b.dataset.week = String(n);
+    b.setAttribute("aria-pressed", String(n === selected));
+    b.setAttribute(
+      "aria-label",
+      `Settimana \
+${n}: \
+${weekProgress.completedTasks} attività completate su \
+${weekProgress.totalTasks}${closure ? ", chiusura " + closure.decision : ""}`,
+    );
+    b.innerHTML = `<b>\
+${n}</b><span>\
+${dataBreve(addDays(S.inizio, (n - 1) * 7)).split(" ")[1]}</span>\
+${partial ? `<i style="width:\
+${Math.max(weekProgress.completionRate * 70, 8)}%"></i>` : ""}`;
+    b.addEventListener("click", () => {
+      S.wkView = n;
+      salva();
+      renderPercorso();
+    });
+    grid.appendChild(b);
+  }
+  c.className = "fase f" + f.id;
+  c.innerHTML = `<h3><span class="modo \
 ${f.modo}">\
 ${esc(MODI[f.modo].n)}</span> \
 ${esc(f.nome)} <span class="rng">S\
@@ -7492,16 +7627,8 @@ ${phaseHours(f.id)} h · \
 ${cm.completa} complete · \
 ${cm.parziale} parziali</span></h3><p class="small muted">\
 ${esc(f.desc)}</p>\
-${gateHtml(f)}`;
-    for (let n = f.da; n <= f.a; n++) {
-      const w = weekByNumber(n),
-        pr = weeklyProgress(S, n),
-        d = document.createElement("details"),
-        near = n >= current && n < current + 4;
-      d.className = "wkd " + (near ? "near" : "roadmap");
-      d.open = near;
-      d.innerHTML = `<summary><span class="n">S\
-${n}</span><span style="flex:1">\
+${gateHtml(f)}<details class="wkd near" open><summary><span class="n">S\
+${selected}</span><span style="flex:1">\
 ${esc(w.tit)}</span><span>\
 ${pr.completedTasks}/\
 ${pr.totalTasks}</span></summary><div class="inner"><p \
@@ -7516,13 +7643,13 @@ ${TIPI[x.type][1]}</span> \
 ${esc(x.title)} · \
 ${x.estimatedHours}h</li>`;
         })
-        .join(
-          "",
-        )}</ul><div class="deliv"><b>Deliverable</b>\
-${w.del.replace(/\*\*(.+?)\*\*/g, "<b>$1</b>")}</div></div>`;
-      div.appendChild(d);
-    }
-    c.appendChild(div);
+        .join("")}</ul><div class="deliv"><b>Deliverable</b>\
+${w.del.replace(/\*\*(.+?)\*\*/g, "<b>$1</b>")}</div><button class="btn" \
+data-open-week="${selected}" style="margin-top:.7rem">Apri nella vista Settimana</button></div></details>`;
+  c.querySelector("[data-open-week]").addEventListener("click", () => {
+    S.wkView = selected;
+    salva();
+    vaiA("settimana");
   });
   $$("[data-gate]").forEach((x) =>
     x.addEventListener("change", () => {
@@ -7556,6 +7683,15 @@ ${esc(r.motivo)}</p>`,
         )
         .join("")
     : "Nessuna revisione registrata.";
+  $("#milestone").innerHTML = CUR.filter((item) => item.del.includes("⚑"))
+    .map(
+      (item) =>
+        `<li><span class="mono">S\
+${item.n} · \
+${dataBreve(addDays(S.inizio, item.n * 7 - 1))}</span><br>\
+${item.del.replace("⚑ ", "").replace(/\*\*(.+?)\*\*/g, "<b>$1</b>")}</li>`,
+    )
+    .join("");
 }
 function renderCorsi() {
   const c = $("#listaCorsi");
@@ -7574,10 +7710,8 @@ ${x.cfu} CFU · sem. \
 ${esc(x.s)} · \
 ${esc(x.taf)}</span></div><p class="small">\
 ${esc(x.cop)}</p><p class="small"><b>Sovrapposizione:</b> \
-${esc(x.gap)}</p><span class="status-badge blocked">? ipotesi \
-\
-da verificare sul piano di \
-studi ufficiale</span>\
+${esc(x.gap)}</p><span class="status-badge done">✓ verificato sul piano di \
+studi ufficiale 2026/27</span>\
 ${x.art ? `<div class="deliv"><b>Artefatto \
 complementare</b>\
 ${esc(x.art)}</div>` : ""}`;
@@ -7585,49 +7719,6 @@ ${esc(x.art)}</div>` : ""}`;
     });
     c.appendChild(box);
   });
-}
-function renderCalendario() {
-  const g = $("#grigliaSett"),
-    cur = weekNumber();
-  g.innerHTML = "";
-  for (let n = 1; n <= totalCurriculumWeeks(); n++) {
-    const pr = weeklyProgress(S, n),
-      cl = S.chiuse[n],
-      b = document.createElement("button");
-    b.className =
-      "wk " +
-      weekByNumber(n).m +
-      (cl && cl.decision === "completa" ? " done" : "") +
-      (n === cur ? " now" : "") +
-      (pr.completionRate && !cl ? " part" : "");
-    b.setAttribute(
-      "aria-label",
-      `Settimana \
-${n}: \
-${pr.completedTasks} attività completate su \
-${pr.totalTasks}`,
-    );
-    b.innerHTML = `<b>\
-${n}</b><span>\
-${dataBreve(addDays(S.inizio, (n - 1) * 7)).split(" ")[1]}</span>\
-${pr.completionRate && !cl ? `<i style="width:\
-${Math.max(pr.completionRate * 70, 8)}%"></i>` : ""}`;
-    b.addEventListener("click", () => {
-      S.wkView = n;
-      salva();
-      vaiA("settimana");
-    });
-    g.appendChild(b);
-  }
-  $("#milestone").innerHTML = CUR.filter((w) => w.del.includes("⚑"))
-    .map(
-      (w) =>
-        `<li><span class="mono">S\
-${w.n} · \
-${dataBreve(addDays(S.inizio, w.n * 7 - 1))}</span><br>\
-${w.del.replace("⚑ ", "").replace(/\*\*(.+?)\*\*/g, "<b>$1</b>")}</li>`,
-    )
-    .join("");
 }
 function addRecalls(n) {
   const w = weekByNumber(n),
@@ -8021,7 +8112,6 @@ const RENDERERS = {
   settimana: renderSettimana,
   percorso: renderPercorso,
   corsi: renderCorsi,
-  calendario: renderCalendario,
   ripasso: renderRipasso,
   diario: renderDiario,
   risorse: renderRisorse,
@@ -8313,9 +8403,29 @@ $("#wkNext").addEventListener("click", () => {
   renderSettimana();
 });
 $("#wkOggi").addEventListener("click", () => {
-  S.wkView = weekNumber();
+  S.wkView = activeWeekNumber();
   salva();
   renderSettimana();
+});
+$("#btnAnticipaWk").addEventListener("click", () => {
+  const today = todayIso(),
+    info = activeWeekInfo(S, today);
+  if (!canAnticipateWeek(S, S.wkView, today)) {
+    toast("Chiudi la settimana corrente prima di anticipare la prossima.");
+    return;
+  }
+  S.anticipoSettimana = info.calendarWeek + 1;
+  S.wkView = S.anticipoSettimana;
+  salva();
+  renderHeaderAnd("settimana");
+  toast("Settimana successiva impostata come attiva.");
+});
+$("#btnAnnullaAnticipo").addEventListener("click", () => {
+  S.anticipoSettimana = 0;
+  S.wkView = weekNumber();
+  salva();
+  renderHeaderAnd("settimana");
+  toast("Anticipo annullato: settimana riallineata al calendario.");
 });
 $("#btnNota").addEventListener("click", () => {
   S.note[S.wkView] = $("#wkNote").value;
@@ -8363,6 +8473,7 @@ $("#btnChiudiWk").addEventListener("click", async (e) => {
       )
     ) {
       delete S.chiuse[n];
+      if (Number(S.anticipoSettimana) === n + 1) S.anticipoSettimana = 0;
       salva();
       renderHeaderAnd("settimana");
     }
@@ -8554,7 +8665,7 @@ document.addEventListener("visibilitychange", () => {
 window.addEventListener("pagehide", () => persistSession(Date.now(), true));
 window.addEventListener("beforeunload", () => persistSession(Date.now(), true));
 setupTabs();
-if (!S.wkView) S.wkView = weekNumber();
+if (!S.wkView) S.wkView = activeWeekNumber();
 applyTheme();
 drawTimer();
 renderTutto();
