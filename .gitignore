@@ -1,2 +1,4 @@
 .ai-handoff/
+.Codex/
+backups/
 node_modules/

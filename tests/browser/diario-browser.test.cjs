@@ -55,6 +55,8 @@ async function closeCurrentWeekAsPartial(page) {
   await page.locator('#btnChiudiWk').click();
   await page.locator('#weekDialog[open]').waitFor();
   await page.locator('#weekEvidence').fill('test://prova-settimana');
+  await page.locator('#weekActualHours').fill('18');
+  await page.locator('#weekDifficulty').selectOption('3');
   await page.locator('#weekIncomplete').fill('Restano attività aperte');
   await page.locator('#weekCriterion').check();
   await page.locator('input[name=weekDecision][value=parziale]').check();
@@ -217,7 +219,7 @@ test('7. import corrotto non muta lo storage; export contiene metadata', { timeo
     const chunks = [];
     for await (const chunk of stream) chunks.push(chunk);
     const payload = JSON.parse(Buffer.concat(chunks).toString('utf8'));
-    assert.equal(payload.meta.appVersion, '3.0.0');
+    assert.equal(payload.meta.appVersion, '3.1.0');
     assert.equal(payload.meta.schemaVersion, 3);
     assert.match(payload.meta.exportedAt, /^\d{4}-\d{2}-\d{2}T/);
     assertNoBrowserErrors(consoleErrors, pageErrors);
@@ -239,6 +241,51 @@ test('8. prefers-reduced-motion azzera transizioni e animazioni', { timeout: 20_
     });
     assert.ok(motion.transitionDuration.split(', ').every(value => value === '0s'), motion.transitionDuration);
     assert.ok(motion.animationDuration.split(', ').every(value => value === '0s'), motion.animationDuration);
+    assertNoBrowserErrors(consoleErrors, pageErrors);
+  } finally {
+    await context.close();
+  }
+});
+
+test('9. tre esercizi extra sono proporzionati, persistenti e con suggerimento nascosto', { timeout: 20_000 }, async () => {
+  const { context, page, consoleErrors, pageErrors } = await openApp();
+  try {
+    await page.getByRole('tab', { name: 'Settimana', exact: true }).click();
+    assert.equal(await page.locator('#wkExtras > article').count(), 3);
+    assert.match(await page.locator('#wkExtras').innerText(), /Fondamentale[\s\S]*Trova il guasto[\s\S]*Scenario industriale/i);
+    assert.doesNotMatch(await page.locator('#wkExtras').innerText(), /Parti da un esempio minimo/);
+    const first = page.locator('#wkExtras > article').first();
+    await first.locator('[data-extra-status]').selectOption('done');
+    await first.locator('[data-extra-evidence]').fill('D:/studio/esercizio-turno.py');
+    await first.locator('[data-extra-evidence]').blur();
+    await page.reload();
+    await page.getByRole('tab', { name: 'Settimana', exact: true }).click();
+    const restored = page.locator('#wkExtras > article').first();
+    assert.equal(await restored.locator('[data-extra-status]').inputValue(), 'done');
+    assert.equal(await restored.locator('[data-extra-evidence]').inputValue(), 'D:/studio/esercizio-turno.py');
+    assertNoBrowserErrors(consoleErrors, pageErrors);
+  } finally {
+    await context.close();
+  }
+});
+
+test('10. 2,5 ore su 18 propongono una sfida applicabile e reversibile', { timeout: 30_000 }, async () => {
+  const { context, page, consoleErrors, pageErrors } = await openApp();
+  try {
+    await page.getByRole('tab', { name: 'Settimana', exact: true }).click();
+    await page.locator('#btnChiudiWk').click();
+    await page.locator('#weekActualHours').fill('2.5');
+    await page.locator('#weekDifficulty').selectOption('2');
+    await page.locator('#weekCriterion').check();
+    await page.locator('input[name=weekDecision][value=completa]').check();
+    await page.locator('#weekSave').click();
+    await page.locator('#weekDialog').waitFor({ state: 'hidden' });
+    assert.match(await page.locator('#adaptiveRecommendation').innerText(), /18h[\s\S]*2h 30m[\s\S]*verifica/i);
+    assert.equal(await page.locator('#adaptiveChoice').inputValue(), 'challenge');
+    await page.locator('#applyAdaptive').click();
+    assert.match(await page.locator('#adaptiveSummary').innerText(), /difficoltà extra 1/i);
+    await page.locator('#undoAdaptive').click();
+    assert.match(await page.locator('#adaptiveSummary').innerText(), /difficoltà extra 0/i);
     assertNoBrowserErrors(consoleErrors, pageErrors);
   } finally {
     await context.close();

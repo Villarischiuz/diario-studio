@@ -194,6 +194,28 @@ li.done .fonti{opacity:.45}
 .deliv{background:var(--bg3);border-radius:var(--r);padding:.5rem .7rem;font-size:.85rem;margin-top:.7rem}
 .deliv b{color:var(--acc);font-size:.72rem;text-transform:uppercase;letter-spacing:.05em;display:block}
 
+/* ---------- palestra e ritmo adattivo ---------- */
+.extra-stack{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.7rem;margin-top:.8rem}
+.extra{border:1px solid var(--line);border-left:3px solid var(--acc2);border-radius:var(--r);
+  background:linear-gradient(115deg,var(--bg2),var(--bg3));padding:.8rem}
+.extra[data-kind="debug"]{border-left-color:var(--acc3)}
+.extra[data-kind="industrial"]{border-left-color:var(--acc)}
+.extra-head{display:flex;gap:.6rem;justify-content:space-between;align-items:flex-start;margin-bottom:.45rem}
+.extra-type{font-family:var(--mono);font-size:.66rem;letter-spacing:.07em;text-transform:uppercase;color:var(--fg3)}
+.extra-prompt{font-size:.9rem;line-height:1.48}
+.extra-meta{display:grid;gap:.3rem;margin:.55rem 0;font-size:.76rem;color:var(--fg2)}
+.extra-controls{display:grid;grid-template-columns:minmax(8rem,.7fr) minmax(12rem,1.3fr);gap:.5rem;align-items:end}
+.extra-controls label span{display:block;font-size:.68rem;text-transform:uppercase;letter-spacing:.05em;color:var(--fg3);margin-bottom:.15rem}
+.extra details{margin-top:.55rem;font-size:.78rem;color:var(--fg2)}
+.extra details summary{cursor:pointer;color:var(--acc2);font-weight:600}
+.adaptive-card{position:relative;overflow:hidden}
+.adaptive-card::after{content:"";position:absolute;right:-35px;top:-35px;width:105px;height:105px;
+  border:1px solid var(--line2);transform:rotate(45deg);opacity:.45;pointer-events:none}
+.adaptive-readout{font-family:var(--mono);font-size:.75rem;line-height:1.55;margin:.55rem 0}
+.adaptive-rec{border-left:2px solid var(--acc3);padding:.55rem .65rem;background:var(--bg3);font-size:.82rem;line-height:1.45;margin:.6rem 0}
+@media(max-width:760px){.extra-stack{grid-template-columns:1fr}}
+@media(max-width:560px){.extra-controls{grid-template-columns:1fr}}
+
 /* ---------- risorse ---------- */
 table.res{width:100%;border-collapse:collapse;font-size:.86rem}
 table.res th{text-align:left;font-size:.72rem;text-transform:uppercase;letter-spacing:.05em;color:var(--fg3);
@@ -389,6 +411,18 @@ legend{font-weight:600;padding:0 .3rem}
       </div>
     </div>
     <div>
+      <div class="card adaptive-card" id="adaptiveCard">
+        <p class="extra-type">Ritmo reale</p>
+        <h3>Percorso adattivo</h3>
+        <div class="adaptive-readout" id="adaptiveSummary">—</div>
+        <div class="adaptive-rec" id="adaptiveRecommendation">Chiudi una settimana indicando le ore effettive per ricevere una proposta.</div>
+        <label class="f"><span>Scelta per le prossime settimane</span><select id="adaptiveChoice">
+          <option value="consolidate">Consolida</option><option value="maintain">Mantieni</option>
+          <option value="challenge">Aumenta la difficoltà</option><option value="accelerate">Accelera</option>
+        </select></label>
+        <div class="row"><button class="btn primary" id="applyAdaptive">Applica scelta</button><button class="btn ghost" id="undoAdaptive">Annulla ultimo adattamento</button></div>
+        <p class="small muted" style="margin-top:.55rem">Le task originali restano intatte; vengono adattati stima personale e vincoli extra.</p>
+      </div>
       <div class="card">
         <div class="deliv" style="margin-top:0"><b>Deliverable</b><span id="wkDeliv">—</span></div>
         <p class="small muted" style="margin-top:.7rem">Una settimana è chiusa quando il deliverable esiste su disco, non quando le ore sono finite.</p>
@@ -405,6 +439,12 @@ legend{font-weight:600;padding:0 .3rem}
         <ul id="wkRisorse" class="small" style="display:grid;gap:.5rem"></ul>
       </div>
     </div>
+  </div>
+  <div class="card" id="extraCard">
+    <div class="spread"><div><p class="extra-type">Palestra di verifica</p><h3>Esercizi extra</h3></div><span class="small muted" id="extraProgress">—</span></div>
+    <p class="small muted" style="margin-top:.35rem">Sono diagnostici: servono a capire se puoi avanzare, ma non bloccano la chiusura.</p>
+    <div class="extra-stack" id="wkExtras"></div>
+    <div class="bar" style="margin-top:.8rem"><i id="barExtra" class="a2" style="width:0"></i></div>
   </div>
 </section>
 
@@ -628,6 +668,14 @@ legend{font-weight:600;padding:0 .3rem}
   <form method="dialog" id="weekForm">
     <h3 id="weekDialogTitle">Chiusura della settimana</h3>
     <p class="small muted" id="weekProgressInfo"></p>
+    <div class="grid g2">
+      <label class="f"><span>Ore effettive totali</span><input type="number" id="weekActualHours" min="0.25" max="200" step="0.25" required></label>
+      <label class="f"><span>Difficoltà percepita</span><select id="weekDifficulty" required>
+        <option value="1">1 · molto facile</option><option value="2">2 · facile</option>
+        <option value="3" selected>3 · adeguata</option><option value="4">4 · difficile</option>
+        <option value="5">5 · molto difficile</option>
+      </select></label>
+    </div>
     <label class="f"><span>Deliverable prodotto</span><textarea id="weekDeliverable" maxlength="5000" required></textarea></label>
     <label class="f"><span>Prova o collegamento</span><textarea id="weekEvidence" maxlength="5000"></textarea></label>
     <fieldset><legend>Criteri di accettazione</legend><label><input type="checkbox" id="weekCriterion"> Il deliverable dichiarato esiste ed è stato controllato</label></fieldset>
@@ -5561,7 +5609,7 @@ const PRINCIPI = [
   },
 ];
 
-const APP_VERSION = "3.0.0",
+const APP_VERSION = "3.1.0",
   SCHEMA_VERSION = 3,
   PERSIST_MS = 45000,
   MAX_TASK_MINUTES = 6000;
@@ -6044,6 +6092,15 @@ function createDefaultState(inizio = "") {
     recupero: "",
     wkView: 0,
     task: {},
+    extraExercises: {},
+    adaptiveProfile: {
+      timeMultiplier: 1,
+      challengeLevel: 0,
+      samples: 0,
+      accepted: 0,
+      updatedAt: null,
+    },
+    adaptiveRecommendations: {},
     chiuse: {},
     srs: [],
     diario: {},
@@ -6116,6 +6173,24 @@ function normalizeV3(raw, inizio = "") {
   Object.entries(raw.task || {}).forEach(
     ([k, t]) => (out.task[k] = Object.assign(emptyTask(), clone(t))),
   );
+  out.extraExercises = {};
+  Object.entries(raw.extraExercises || {}).forEach(([k, x]) => {
+    out.extraExercises[k] = Object.assign(
+      emptyExtraExerciseState(),
+      clone(x),
+    );
+  });
+  out.adaptiveProfile = Object.assign(
+    {},
+    defaults.adaptiveProfile,
+    raw.adaptiveProfile || {},
+  );
+  out.adaptiveRecommendations =
+    raw.adaptiveRecommendations &&
+    typeof raw.adaptiveRecommendations === "object" &&
+    !Array.isArray(raw.adaptiveRecommendations)
+      ? clone(raw.adaptiveRecommendations)
+      : {};
   out.srs = Array.isArray(raw.srs)
     ? raw.srs.map((r, i) => normalizeRecall(r, weekByNumber(r.w || 1), i))
     : [];
@@ -6304,6 +6379,9 @@ function validaStato(input, migrationDate = "1970-01-01", inizio = "") {
       "baseline",
       "gates",
       "euristiche",
+      "extraExercises",
+      "adaptiveProfile",
+      "adaptiveRecommendations",
     ];
     objectFields.forEach((k) => {
       if (
@@ -6381,6 +6459,375 @@ function pendingSessionCredit(session, now, durationMinutes) {
   if (!w.tasks.some((t) => normalizeTask(t).title === title))
     w.tasks.push({ type: "review", title, estimatedHours: 1, sources: [] });
 });
+
+const INDUSTRIAL_EXTRA_PROMPTS = [
+  "Chiedi temperatura e pressione lette da un operatore e stampa NORMALE, ATTENZIONE o ALLARME secondo soglie dichiarate.",
+  "Simula il conteggio dei pezzi di un turno: acquisisci quantità finché arriva STOP e segnala il primo valore impossibile.",
+  "Separa in piccole unità il calcolo di pezzi buoni, percentuale di scarto e stato del turno, mantenendo calcolo e stampa distinti.",
+  "Rappresenta con liste e dizionari tre macchine e i rispettivi scarti; individua quella col valore maggiore senza perdere l'associazione col nome.",
+  "Leggi un semplice log di produzione, ignora in modo esplicito le righe non valide e scrivi un riepilogo verificabile.",
+  "Calcola a mano e poi con Python disponibilità, prestazione, qualità e takt time di un turno campione, dichiarando ogni unità.",
+  "Estendi l'analizzatore di turno con un secondo formato di dati e dimostra che gli errori non interrompono l'intero riepilogo.",
+  "Modella un ordine di lavoro con stato, quantità prevista e quantità prodotta; mostra due istanze indipendenti.",
+  "Modella Sensore e Misura e impedisci che una misura priva di unità venga trattata come valida.",
+  "Ripara un controllo di soglia che classifica male proprio i valori uguali al limite usando breakpoint e ispezione delle variabili.",
+  "Importa un CSV di produzione con una riga malformata e produci sia i record validi sia un elenco preciso degli scarti.",
+  "Carica da JSON soglie diverse per temperatura e vibrazione e rifiuta configurazioni con chiavi o tipi mancanti.",
+  "Unisci i log giornalieri presenti in una cartella ricevuta dall'utente senza usare percorsi assoluti.",
+  "Registra avvio, file elaborato, righe valide, scarti ed errore finale con livelli di log appropriati e senza dati sensibili.",
+  "Scrivi test che distinguano chiaramente una temperatura valida, una al limite e un testo non convertibile.",
+  "Parametrizza i limiti di allarme e dimostra con casi di confine che nessun estremo viene perso.",
+  "Sviluppa su un branch una nuova regola di qualità, crea una divergenza controllata e documenta come l'hai integrata.",
+  "Mappa un allarme di linea fra PLC, SCADA, MES ed ERP indicando chi lo produce, chi lo visualizza e chi conserva il dato.",
+  "Riorganizza un piccolo analizzatore in codice, test e dati di esempio mantenendo invariato il comando di avvio.",
+  "Ricostruisci senza guardare il calcolo più complesso del progetto e confronta struttura, errori e leggibilità con l'originale.",
+  "Estrai cinque domande casuali dal ripasso e collegane almeno una a una decisione operativa su un turno produttivo.",
+  "Spiega a memoria come un valore di sensore diventa un allarme e individua un passaggio che non sapresti ancora implementare.",
+  "Ricostruisci il percorso di una riga CSV malformata fino al report finale e verifica dove viene conservata la prova dell'errore.",
+  "Scegli tre casi limite già studiati e scrivi prima il risultato previsto, poi il controllo automatico.",
+  "Disegna a memoria la responsabilità di PLC, SCADA, MES ed ERP usando un ordine di produzione come filo conduttore.",
+  "Prendi un README precedente e verifica se un'altra persona potrebbe riprodurre l'analisi senza chiederti informazioni.",
+  "Ricostruisci una sequenza Git sicura per sviluppare, verificare e integrare una correzione urgente su un analizzatore.",
+  "Riapri il progetto dopo una pausa, registra ogni incompatibilità incontrata e prepara un controllo ripetibile per il prossimo riavvio.",
+  "Carica un dataset energetico e scrivi cinque domande operative prima di calcolare qualsiasi statistica.",
+  "Rispondi con filtri a domande su turno, macchina e intervallo di consumo e verifica manualmente almeno tre righe.",
+  "Deriva giorno e turno da timestamp vicini a mezzanotte e dimostra che ordinamento e frequenza dei campioni restano corretti.",
+  "Aggrega consumi per turno e macchina e spiega un caso in cui media e mediana portano a conclusioni diverse.",
+  "Costruisci un report che distingua dato mancante, duplicato e fisicamente impossibile senza correggerli silenziosamente.",
+  "Crea tre grafici sul consumo e scrivi sotto ciascuno una decisione che il grafico consente e una che non consente.",
+  "Carica dati di produzione in SQLite e rispondi a dieci domande salvando query e conteggi di controllo.",
+  "Collega ordini, misure e macchine; confronta le righe prima e dopo ogni JOIN e spiega le perdite inattese.",
+  "Calcola lo stesso consumo aggregato in pandas e SQL e riconcilia ogni differenza fino all'ultima cifra.",
+  "Confronta distribuzioni di consumo per turno usando quantili e IQR e dimostra quando l'aggregato nasconde un'anomalia.",
+  "Scrivi la specifica completa di un KPI di qualità includendo fonte, unità, finestra temporale, esclusioni e casi limite.",
+  "Implementa un KPI in calcolo manuale, Python e SQL e blocca la consegna finché i tre risultati non coincidono.",
+  "Calcola MTBF e MTTR da un registro guasti esplicitando cosa conta come guasto, riparazione e tempo operativo.",
+  "Allinea un profilo energetico esterno con quello d'impianto e segnala timezone, frequenza e buchi prima del confronto.",
+  "Trasforma il progetto del semestre in una specifica estiva con input, output, rischi, dati di prova e criterio di completamento.",
+  "Riprendi un KPI a memoria e collegalo a una decisione concreta di manutenzione senza confondere correlazione e causa.",
+  "Spiega il percorso completo CSV → validazione → aggregazione → report e marca il punto più fragile.",
+  "Ricostruisci una query con JOIN e aggregazione e verifica i conteggi prima di fidarti del risultato.",
+  "Scegli un grafico precedente e riscrivine titolo e annotazioni affinché non suggerisca conclusioni non sostenute.",
+  "Ricalcola un indicatore con una convenzione alternativa e mostra quanto cambia il risultato.",
+  "Simula un incidente dati e prepara una checklist per capire se il problema nasce da sorgente, trasformazione o report.",
+  "Crea un inventario delle competenze collegando ciascuna affermazione a file, test, commit o spiegazione verificabile.",
+  "Definisci e realizza lo scheletro di PlantWatch che legge CSV e JSON e restituisce errori strutturati sui dati non validi.",
+  "Normalizza unità e timestamp, calcola due indicatori e registra i superamenti usando soglie esterne al codice.",
+  "Elabora cinque file difettosi senza fermare il batch e produci un riepilogo che consenta di correggere ogni sorgente.",
+  "Progetta i comandi validate, process e report affinché restituiscano codici di uscita e messaggi utili agli script.",
+  "Installa PlantWatch in un ambiente pulito, esegui i test e fai fallire intenzionalmente la CI per provarne il controllo.",
+  "Prepara una demo di tre minuti che mostra problema, esecuzione, prova del risultato e limite noto senza nascondere errori.",
+  "Costruisci una pagina portfolio in cui ogni competenza industriale rimanda a un artefatto e dichiara il proprio limite.",
+  "Progetta il secondo anno scegliendo un problema industriale, le competenze mancanti e tre esperimenti che riducano l'incertezza."
+];
+
+function compactTopic(w) {
+  return w.tasks
+    .slice(0, 3)
+    .map((t) => normalizeTask(t).title)
+    .join("; ");
+}
+function extraBlueprintForWeek(w) {
+  if (w.n === 1)
+    return {
+      fundamental:
+        ("Scrivi un programma che chieda pezzi prodotti e scarti, " +
+        "calcoli i pezzi buoni e classifichi il turno con condizioni dichiarate."),
+      debug:
+        ("Prevedi senza eseguirlo perché `pezzi = input(...)` seguito da " +
+        "`print(pezzi + 1)` fallisce; correggi il programma e prova un dato non numerico."),
+      industrial: INDUSTRIAL_EXTRA_PROMPTS[0],
+    };
+  if ((w.n >= 21 && w.n <= 27) || (w.n >= 44 && w.n <= 49))
+    return {
+      fundamental:
+        "Rispondi a cinque richiami scelti a caso prima di aprire fonti o codice.",
+      debug:
+        ("Individua una risposta che sembrava sicura ma non regge al confronto " +
+        "con l'artefatto originale; descrivi l'errore e la correzione."),
+      industrial: INDUSTRIAL_EXTRA_PROMPTS[w.n - 1],
+    };
+  const target = normalizeTask(
+    w.tasks.find((t) => ["practice", "build", "write"].includes(normalizeTask(t).type)) ||
+      w.tasks[0],
+  ).title;
+  return {
+    fundamental:
+      ("Ricostruisci senza consultare le fonti una variante ridotta di: “" +
+      target + "”. Cambia dati e risultato atteso rispetto all'attività originale."),
+    debug:
+      ("Prendi un artefatto relativo a “" + compactTopic(w) +
+      "”. Prima di eseguirlo, individua o introduci un solo guasto plausibile, " +
+      "prevedine l'effetto, isolane la causa minima e correggilo."),
+    industrial: INDUSTRIAL_EXTRA_PROMPTS[w.n - 1],
+  };
+}
+function exerciseConstraints(type, week) {
+  if (type === "fundamental")
+    return (
+      "Lavora senza soluzione aperta e usa soltanto strumenti incontrati entro S" +
+      week + ". Verifica almeno un caso limite."
+    );
+  if (type === "debug")
+    return (
+      "Scrivi la previsione prima della prova. Cambia una causa alla volta e " +
+      "conserva il caso che dimostra la correzione."
+    );
+  return (
+    "Dichiara input, output, unità e assunzioni. Controlla un caso normale, " +
+    "uno limite e uno non valido."
+  );
+}
+function exerciseSuccess(type) {
+  if (type === "debug")
+    return (
+      "La causa è spiegata in una frase, il caso minimo riproduce il difetto e " +
+      "la stessa prova passa dopo la correzione."
+    );
+  if (type === "industrial")
+    return (
+      "Il risultato è riproducibile, le unità sono visibili e i tre casi " +
+      "dichiarati producono l'esito previsto."
+    );
+  return (
+    "L'artefatto funziona senza copiare, il risultato è controllato e sai " +
+    "spiegare ogni passaggio usato."
+  );
+}
+const EXTRA_EXERCISES = CUR.flatMap((w) => {
+  const b = extraBlueprintForWeek(w),
+    allowed = "Argomenti disponibili: " + compactTopic(w),
+    defs = [
+      ["fundamental", "Fondamentale", b.fundamental],
+      ["debug", "Trova il guasto", b.debug],
+      ["industrial", "Scenario industriale", b.industrial],
+    ];
+  return defs.map(([type, label, prompt]) => ({
+    id: "x" + w.n + "." + type,
+    week: w.n,
+    type,
+    label,
+    prompt,
+    allowed,
+    constraints: exerciseConstraints(type, w.n),
+    success: exerciseSuccess(type),
+    hint:
+      type === "debug"
+        ? "Riduci il caso finché resta una sola causa possibile."
+        : "Parti da un esempio minimo e scrivi il risultato atteso prima di costruire.",
+  }));
+});
+function extraExercisesForWeek(n) {
+  return EXTRA_EXERCISES.filter((x) => x.week === Number(n)).map(clone);
+}
+function emptyExtraExerciseState() {
+  return {
+    status: "todo",
+    evidence: "",
+    note: "",
+    completedAt: null,
+  };
+}
+function extraProgress(state, n) {
+  const exercises = extraExercisesForWeek(n),
+    states = exercises.map((x) =>
+      Object.assign(
+        emptyExtraExerciseState(),
+        clone(((state || {}).extraExercises || {})[x.id] || {}),
+      ),
+    ),
+    done = states.filter((x) => x.status === "done").length,
+    attempted = states.filter(
+      (x) => x.status !== "todo" || String(x.evidence || x.note || "").trim(),
+    ).length;
+  return {
+    total: exercises.length,
+    done,
+    attempted,
+    rate: exercises.length ? done / exercises.length : 0,
+  };
+}
+function closureSample(state, week) {
+  const c = ((state || {}).chiuse || {})[String(week)];
+  if (!c || !(Number(c.actualMinutes) > 0)) return null;
+  const estimated =
+      Number(c.estimatedMinutes) || weeklyProgress(state, week).estimatedMinutes,
+    progress = extraProgress(state, week);
+  return {
+    week: Number(week),
+    actualMinutes: Number(c.actualMinutes),
+    estimatedMinutes: estimated,
+    timeRatio: estimated ? Number(c.actualMinutes) / estimated : 1,
+    difficulty: Math.min(5, Math.max(1, Number(c.difficulty) || 3)),
+    complete:
+      c.decision === "completa" &&
+      Array.isArray(c.criteria) &&
+      c.criteria.some(Boolean),
+    mastery: progress.rate,
+    attempted: progress.attempted,
+  };
+}
+function median(values) {
+  if (!values.length) return 1;
+  const sorted = values.slice().sort((a, b) => a - b),
+    mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2
+    ? sorted[mid]
+    : (sorted[mid - 1] + sorted[mid]) / 2;
+}
+function calculateAdaptiveProfile(state, throughWeek = totalCurriculumWeeks()) {
+  const samples = Object.keys((state || {}).chiuse || {})
+      .map(Number)
+      .filter((n) => n <= Number(throughWeek))
+      .sort((a, b) => a - b)
+      .map((n) => closureSample(state, n))
+      .filter(Boolean),
+    strong = samples.filter(
+      (x) => x.complete && x.difficulty <= 3 && x.mastery >= 2 / 3,
+    ),
+    lastTwo = strong.slice(-2),
+    stableFast =
+      lastTwo.length === 2 &&
+      lastTwo.every((x) => x.timeRatio <= 0.5 && x.difficulty <= 2);
+  return {
+    samples: samples.length,
+    strongSamples: strong.length,
+    medianTimeRatio: median(samples.map((x) => x.timeRatio)),
+    masteryAverage: samples.length
+      ? samples.reduce((sum, x) => sum + x.mastery, 0) / samples.length
+      : 0,
+    stableFast,
+  };
+}
+function coreMinutes(minutes) {
+  const m = Math.max(0, Math.round(Number(minutes) || 0)),
+    h = Math.floor(m / 60),
+    rest = m % 60;
+  return h ? h + "h" + (rest ? " " + rest + "m" : "") : rest + "m";
+}
+function buildAdaptiveRecommendation(state, week) {
+  const sample = closureSample(state, week),
+    profile = calculateAdaptiveProfile(state, week),
+    current = Object.assign(
+      { timeMultiplier: 1, challengeLevel: 0 },
+      (state || {}).adaptiveProfile || {},
+    ),
+    scopeWeeks = [];
+  for (let n = Number(week) + 1; n <= Math.min(Number(week) + 4, CUR.length); n++)
+    scopeWeeks.push(n);
+  if (!sample)
+    return {
+      kind: "maintain",
+      stable: false,
+      scopeWeeks,
+      suggestedTimeMultiplier: current.timeMultiplier,
+      suggestedChallengeLevel: current.challengeLevel,
+      reason: "Registra il tempo effettivo per ricevere una proposta adattiva.",
+    };
+  let kind = "maintain";
+  if (
+    !sample.complete ||
+    sample.difficulty >= 4 ||
+    (sample.attempted > 0 && sample.mastery < 2 / 3)
+  )
+    kind = "consolidate";
+  else if (profile.stableFast) kind = "accelerate";
+  else if (sample.timeRatio <= 0.8) kind = "challenge";
+  const suggestedTimeMultiplier =
+      kind === "accelerate"
+        ? 0.5
+        : kind === "consolidate"
+          ? Math.max(1.15, Number(current.timeMultiplier) || 1)
+          : Number(current.timeMultiplier) || 1,
+    suggestedChallengeLevel =
+      kind === "challenge" || kind === "accelerate"
+        ? Math.min(3, (Number(current.challengeLevel) || 0) + 1)
+        : kind === "consolidate"
+          ? Math.max(0, (Number(current.challengeLevel) || 0) - 1)
+          : Number(current.challengeLevel) || 0,
+    reason =
+      kind === "consolidate"
+        ? ("La difficoltà o gli esercizi indicano comprensione ancora fragile: " +
+          "mantieni gli argomenti e aggiungi consolidamento.")
+        : kind === "accelerate"
+          ? ("Due settimane consecutive risultano rapide, complete e verificate: " +
+            "puoi comprimere il tempo mantenendo i deliverable.")
+          : kind === "challenge"
+            ? (coreMinutes(sample.estimatedMinutes) + " stimati contro " +
+              coreMinutes(sample.actualMinutes) +
+              " effettivi: prima aumenta la verifica, poi stabilizza il ritmo.")
+            : "Tempo, difficoltà e verifica sono coerenti: mantieni il carico attuale.";
+  return {
+    kind,
+    stable: profile.stableFast,
+    scopeWeeks,
+    suggestedTimeMultiplier,
+    suggestedChallengeLevel,
+    reason,
+    basis: sample,
+  };
+}
+function personalizedMinutes(baseMinutes, profile) {
+  const multiplier = Math.min(
+    1.5,
+    Math.max(0.5, Number((profile || {}).timeMultiplier) || 1),
+  );
+  return Math.round((Number(baseMinutes) || 0) * multiplier);
+}
+function applyAdaptiveRecommendation(state, week, choice, date) {
+  const out = clone(state),
+    allowed = ["consolidate", "maintain", "challenge", "accelerate"],
+    kind = allowed.includes(choice) ? choice : "maintain",
+    recommendation = buildAdaptiveRecommendation(out, week),
+    before = clone(out.adaptiveProfile),
+    current = out.adaptiveProfile;
+  if (kind === "consolidate") {
+    current.timeMultiplier = Math.min(
+      1.5,
+      Math.max(1.15, Number(current.timeMultiplier) || 1),
+    );
+    current.challengeLevel = Math.max(0, (Number(current.challengeLevel) || 0) - 1);
+  }
+  if (kind === "challenge")
+    current.challengeLevel = Math.min(3, (Number(current.challengeLevel) || 0) + 1);
+  if (kind === "accelerate") {
+    current.timeMultiplier = 0.5;
+    current.challengeLevel = Math.min(3, (Number(current.challengeLevel) || 0) + 1);
+  }
+  current.samples = calculateAdaptiveProfile(out, week).samples;
+  current.accepted = (Number(current.accepted) || 0) + 1;
+  current.updatedAt = date;
+  out.adaptiveRecommendations[String(week)] = Object.assign({}, recommendation, {
+    selectedKind: kind,
+    status: "accepted",
+    appliedAt: date,
+  });
+  out.revisioni.push({
+    at: date,
+    tipo: "adattamento",
+    bersaglio: "future-from-week:" + week,
+    motivo: recommendation.reason,
+    scelta: kind,
+    prima: before,
+    dopo: clone(current),
+    undone: false,
+  });
+  return { state: out, recommendation: out.adaptiveRecommendations[String(week)] };
+}
+function undoLastAdaptiveRevision(state) {
+  const out = clone(state),
+    index = out.revisioni
+      .map((r, i) => ({ r, i }))
+      .reverse()
+      .find((x) => x.r.tipo === "adattamento" && !x.r.undone);
+  if (!index) return { state: out, ok: false };
+  out.adaptiveProfile = clone(index.r.prima);
+  out.revisioni[index.i].undone = true;
+  const match = /future-from-week:(\d+)/.exec(index.r.bersaglio || "");
+  if (match && out.adaptiveRecommendations[match[1]])
+    out.adaptiveRecommendations[match[1]].status = "undone";
+  return { state: out, ok: true };
+}
 CUR.forEach((w) => {
   w.ric = (w.ric || []).map((r, i) => normalizeRecall(r, w, i));
 });
@@ -6505,6 +6952,11 @@ function ensureTask(n, i) {
   const k = taskKey(n, i);
   if (!S.task[k]) S.task[k] = emptyTask();
   return S.task[k];
+}
+function ensureExtra(id) {
+  if (!S.extraExercises[id])
+    S.extraExercises[id] = emptyExtraExerciseState();
+  return S.extraExercises[id];
 }
 function tracked(n, i) {
   return ensureTask(n, i).trackedMinutes;
@@ -6812,6 +7264,126 @@ id="goReview">Apri la \
 settimana</button>`),
       $("#goReview").addEventListener("click", () => vaiA("settimana")));
 }
+function adaptiveChallengeText(level) {
+  if (level >= 3)
+    return (
+      "Vincolo adattivo: aggiungi test automatici, un input ostile e una " +
+      "breve analisi dell'alternativa scartata."
+    );
+  if (level === 2)
+    return (
+      "Vincolo adattivo: risolvi senza consultare esempi, aggiungi due casi " +
+      "limite e confronta una seconda strategia."
+    );
+  if (level === 1)
+    return (
+      "Vincolo adattivo: aggiungi due casi limite e spiega perché la soluzione " +
+      "non usa concetti successivi."
+    );
+  return "";
+}
+function latestAdaptiveSourceWeek() {
+  const active = S.revisioni
+    .filter((r) => r.tipo === "adattamento" && !r.undone)
+    .map((r) => Number((/future-from-week:(\d+)/.exec(r.bersaglio || "") || [])[1]))
+    .filter(Number.isFinite);
+  return active.length ? active[active.length - 1] : 0;
+}
+function renderExtraExercises(n) {
+  const host = $("#wkExtras"),
+    progress = extraProgress(S, n),
+    sourceWeek = latestAdaptiveSourceWeek(),
+    adaptiveLevel =
+      sourceWeek && n > sourceWeek ? Number(S.adaptiveProfile.challengeLevel) || 0 : 0,
+    challenge = adaptiveChallengeText(adaptiveLevel);
+  host.innerHTML = "";
+  extraExercisesForWeek(n).forEach((exercise) => {
+    const saved = ensureExtra(exercise.id),
+      article = document.createElement("article");
+    article.className = "extra";
+    article.dataset.kind = exercise.type;
+    const exerciseTitle = {
+      fundamental: "Costruisci da zero",
+      debug: "Prevedi, isola, correggi",
+      industrial: "Trasferisci al campo",
+    }[exercise.type];
+    article.innerHTML = `<div class="extra-head"><div><p class="extra-type">\
+${esc(exercise.label)}</p><h4>\
+${esc(exerciseTitle)}</h4></div><span>${statusBadge(saved.status)}</span></div>\
+<p class="extra-prompt">${esc(exercise.prompt)}</p>\
+<div class="extra-meta"><span><b>Puoi usare</b> · ${esc(exercise.allowed)}</span>\
+<span><b>Vincoli</b> · ${esc(exercise.constraints)}</span>\
+${challenge ? `<span><b>Livello personale</b> · ${esc(challenge)}</span>` : ""}\
+<span><b>Riuscito quando</b> · ${esc(exercise.success)}</span></div>\
+<div class="extra-controls"><label><span>Stato</span><select data-extra-status>\
+<option value="todo" ${saved.status === "todo" ? "selected" : ""}>○ Da fare</option>\
+<option value="doing" ${saved.status === "doing" ? "selected" : ""}>◐ In corso</option>\
+<option value="done" ${saved.status === "done" ? "selected" : ""}>✓ Completato</option>\
+</select></label><label><span>Prova o nota</span><input type="text" \
+maxlength="5000" data-extra-evidence value="\
+${esc(saved.evidence || saved.note || "")}" \
+placeholder="file, test, risultato o spiegazione"></label></div>\
+<details><summary>Mostra un suggerimento</summary><p>${esc(exercise.hint)}</p></details>`;
+    article.querySelector("[data-extra-status]").addEventListener("change", (event) => {
+      const item = ensureExtra(exercise.id);
+      item.status = event.target.value;
+      item.completedAt = item.status === "done" ? item.completedAt || todayIso() : null;
+      salva();
+      renderSettimana();
+    });
+    article.querySelector("[data-extra-evidence]").addEventListener("change", (event) => {
+      const item = ensureExtra(exercise.id);
+      item.evidence = event.target.value.trim();
+      if (item.evidence && item.status === "todo") item.status = "doing";
+      salva();
+      renderSettimana();
+    });
+    host.appendChild(article);
+  });
+  $("#extraProgress").textContent = progress.done + "/" + progress.total + " completati";
+  $("#barExtra").style.width = (progress.rate * 100).toFixed(1) + "%";
+}
+function adaptiveKindLabel(kind) {
+  return {
+    consolidate: "Consolida",
+    maintain: "Mantieni",
+    challenge: "Aumenta la difficoltà",
+    accelerate: "Accelera",
+  }[kind] || "Mantieni";
+}
+function renderAdaptive(n, estimatedMinutes) {
+  const profile = S.adaptiveProfile,
+    personal = personalizedMinutes(estimatedMinutes, profile),
+    closure = S.chiuse[String(n)],
+    stored = S.adaptiveRecommendations[String(n)],
+    recommendation = closure
+      ? stored && stored.status === "accepted"
+        ? stored
+        : buildAdaptiveRecommendation(S, n)
+      : null;
+  $("#adaptiveSummary").textContent =
+    "stima base " +
+    hm(estimatedMinutes) +
+    " · stima personale " +
+    hm(personal) +
+    " · difficoltà extra " +
+    (Number(profile.challengeLevel) || 0);
+  $("#adaptiveRecommendation").textContent = recommendation
+    ? adaptiveKindLabel(recommendation.kind) + " — " + recommendation.reason
+    : "Chiudi una settimana indicando le ore effettive per ricevere una proposta.";
+  $("#adaptiveChoice").value = recommendation
+    ? recommendation.selectedKind || recommendation.kind
+    : "maintain";
+  $("#applyAdaptive").disabled = !closure;
+  const lastAdaptation = [...S.revisioni]
+    .reverse()
+    .find((r) => r.tipo === "adattamento" && !r.undone);
+  $("#undoAdaptive").disabled = !lastAdaptation;
+  $("#undoAdaptive").title = lastAdaptation
+    ? ("Annulla l'adattamento applicato dopo S" +
+      (/future-from-week:(\d+)/.exec(lastAdaptation.bersaglio || "") || [])[1])
+    : "";
+}
 function renderSettimana() {
   const n = Math.min(
       Math.max(S.wkView || weekNumber(), 1),
@@ -6829,7 +7401,7 @@ ${esc(MODI[w.m].n)}</span> \
 ${esc(phaseForWeek(n).nome)} · \
 ${dataBreve(addDays(S.inizio, (n - 1) * 7))}–\
 ${dataBreve(addDays(S.inizio, n * 7 - 1))} · \
-${hm(pr.estimatedMinutes)} \
+${hm(pr.estimatedMinutes)}${S.adaptiveProfile.timeMultiplier !== 1 ? " · personale " + hm(personalizedMinutes(pr.estimatedMinutes, S.adaptiveProfile)) : ""} \
 ${cl ? "· " + statusBadge(cl.decision === "completa" ? "done" : cl.decision === "parziale" ? "doing" : cl.decision === "saltata" ? "skipped" : "replaced") : ""}`;
   $("#wkObiettivo").textContent = w.ob;
   const ul = $("#wkTasks");
@@ -6841,6 +7413,8 @@ ${cl ? "· " + statusBadge(cl.decision === "completa" ? "done" : cl.decision ===
 ${pr.completedTasks}/\
 ${pr.totalTasks} completate · \
 ${hm(pr.trackedMinutes)} registrati`;
+  renderExtraExercises(n);
+  renderAdaptive(n, pr.estimatedMinutes);
   $("#wkDeliv").innerHTML = w.del.replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
   $("#wkNote").value = S.note[n] || "";
   $("#btnChiudiWk").textContent = cl
@@ -7749,6 +8323,34 @@ $("#btnNota").addEventListener("click", () => {
   toast("Appunti salvati");
 });
 $("#btnRevisione").addEventListener("click", applyRevision);
+$("#applyAdaptive").addEventListener("click", () => {
+  const n = S.wkView;
+  if (!S.chiuse[String(n)]) {
+    toast("Chiudi prima la settimana indicando le ore effettive.");
+    return;
+  }
+  const applied = applyAdaptiveRecommendation(
+    S,
+    n,
+    $("#adaptiveChoice").value,
+    todayIso(),
+  );
+  S = applied.state;
+  salva();
+  renderHeaderAnd("settimana");
+  toast("Adattamento applicato: " + adaptiveKindLabel(applied.recommendation.selectedKind));
+});
+$("#undoAdaptive").addEventListener("click", () => {
+  const result = undoLastAdaptiveRevision(S);
+  if (!result.ok) {
+    toast("Nessun adattamento da annullare.");
+    return;
+  }
+  S = result.state;
+  salva();
+  renderHeaderAnd("settimana");
+  toast("Ultimo adattamento annullato.");
+});
 $("#btnChiudiWk").addEventListener("click", async (e) => {
   const n = S.wkView;
   if (S.chiuse[n]) {
@@ -7778,6 +8380,10 @@ chiusura.`;
   $("#weekDeliverable").value = weekByNumber(n)
     .del.replace(/\*\*|⚑/g, "")
     .trim();
+  $("#weekActualHours").value = pr.trackedMinutes
+    ? (pr.trackedMinutes / 60).toFixed(2).replace(/\.00$/, "")
+    : "";
+  $("#weekDifficulty").value = "3";
   $("#weekEvidence").value = "";
   $("#weekIncomplete").value = "";
   $("#weekCriterion").checked = false;
@@ -7788,10 +8394,15 @@ $("#weekForm").addEventListener("submit", (e) => {
   if (e.submitter && e.submitter.value === "cancel") return;
   e.preventDefault();
   const decision = $("[name=weekDecision]:checked"),
-    deliverable = $("#weekDeliverable").value.trim();
+    deliverable = $("#weekDeliverable").value.trim(),
+    actualHours = Number($("#weekActualHours").value),
+    difficulty = Number($("#weekDifficulty").value);
   if (!decision || !deliverable)
     return toast("Indica deliverable e decisione.");
+  if (!Number.isFinite(actualHours) || actualHours < 0.25 || actualHours > 200)
+    return toast("Indica ore effettive comprese fra 0,25 e 200.");
   const n = S.wkView;
+  const progress = weeklyProgress(S, n);
   S.chiuse[n] = {
     decision: decision.value,
     date: todayIso(),
@@ -7809,7 +8420,15 @@ $("#weekForm").addEventListener("submit", (e) => {
     incomplete: $("#weekIncomplete").value.trim(),
     note: "",
     migrated: false,
+    actualMinutes: Math.round(actualHours * 60),
+    difficulty: Math.min(5, Math.max(1, difficulty || 3)),
+    estimatedMinutes: progress.estimatedMinutes,
+    extraMastery: extraProgress(S, n),
   };
+  S.adaptiveRecommendations[String(n)] = Object.assign(
+    buildAdaptiveRecommendation(S, n),
+    { status: "pending", createdAt: todayIso() },
+  );
   if (closureAddsRecalls(decision.value)) addRecalls(n);
   salva();
   closeDialog($("#weekDialog"), "saved");

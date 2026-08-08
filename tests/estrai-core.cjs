@@ -26,6 +26,15 @@ function loadCore() {
     'pendingSessionCredit', 'BASELINE_ITEMS', 'gateDefinitions'
   ];
   vm.runInNewContext(`${source}\nglobalThis.__core = {${names.join(',')}};`, context);
+  const optionalNames = [
+    'EXTRA_EXERCISES', 'extraExercisesForWeek', 'emptyExtraExerciseState',
+    'extraProgress', 'calculateAdaptiveProfile', 'buildAdaptiveRecommendation',
+    'applyAdaptiveRecommendation', 'undoLastAdaptiveRevision',
+    'personalizedMinutes'
+  ];
+  vm.runInNewContext(`for (const name of ${JSON.stringify(optionalNames)}) {
+    try { globalThis.__core[name] = eval(name); } catch (_) {}
+  }`, context);
   return context.__core;
 }
 
