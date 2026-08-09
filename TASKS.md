@@ -156,6 +156,15 @@ Correzione a una mia affermazione del ciclo 3: avevo scritto «399,5 h su 146 ta
 sono **398,5 ore su 145 task**, ed erano già questi allora. La conclusione di quella review
 (invarianza delle ore, nessun dato curricolare perso) resta valida; erano sbagliate le cifre.
 
+### Copia sul Desktop riallineata alla 3.3.0
+
+`D:\Desktop\diario-studio.html` era rimasta alla 3.2.0 (289692 byte, 8 agosto) — la stessa trappola
+annotata la sessione scorsa. Sostituita con la 3.3.0, previo backup in
+`backups/diario-studio.desktop.20260809-pre-v3.3.0.html`. Verificata identica byte per byte al file
+del repo (291577 byte).
+
+**Da rifare a ogni bump di versione**: quella copia non è sotto Git e non si aggiorna da sola.
+
 ### Correzione al CLAUDE.md globale
 
 Il file affermava che il job Codex in background manda «una notifica automatica al completamento».
