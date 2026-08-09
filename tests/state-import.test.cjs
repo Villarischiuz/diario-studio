@@ -57,7 +57,7 @@ test('import valido accettato; cinque corruzioni rifiutate con errore specifico'
 
 test('export contiene metadata richiesti', () => {
   const p = c.exportPayload(c.createDefaultState('2026-08-03'), '2026-08-06T12:00:00.000Z');
-  assert.equal(p.meta.appVersion, '3.2.0');
+  assert.equal(p.meta.appVersion, '3.3.0');
   assert.equal(p.meta.schemaVersion, 3);
   assert.equal(p.meta.exportedAt, '2026-08-06T12:00:00.000Z');
   assert.ok(p.state);

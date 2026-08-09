@@ -85,8 +85,82 @@ Correzione: una riga in `vaiA()` che sposta anche `aria-current`. Verificato su 
 (evidenziazione e pannello visibile coincidono col tab cliccato); `npm test` 47/47 e
 `npm run test:browser` 12/12 restano verdi, 0 righe oltre 200 caratteri.
 
+Bugfix committato: `4e2066e`.
+
+### Test di regressione sull'evidenziazione dei tab
+
+Aggiunto il test browser 13: clicca tutti e 10 i tab e per ognuno verifica che `aria-current`, il
+bordo evidenziato (`borderBottomColor` calcolato, non solo l'attributo) e il pannello visibile
+coincidano col tab cliccato. Suite browser 12 → 13 test. `npm test` 47/47, `npm run test:browser`
+13/13.
+
+Il test controlla lo stile calcolato apposta: assertare solo `aria-selected` non avrebbe intercettato
+il bug, che stava proprio nello scollamento fra attributo ARIA e gancio CSS.
+
+### Copia sul Desktop allineata
+
+L'utente vedeva ancora il bug perché apriva `D:\Desktop\diario-studio.html`, copia del 6 agosto
+ferma a prima del ciclo 2 (247 KB, 11 tab con "Calendario"). Finora era intoccabile per vincolo di
+REQUEST.md; su richiesta esplicita l'ho sostituita con la versione corrente (289 KB), previo backup
+in `backups/diario-studio.desktop.20260808-pre-v3.2.0.html`.
+
+Attenzione per il futuro: due copie dello stesso file su disco sono una trappola. Quella sul Desktop
+non è sotto Git e va riallineata a mano a ogni versione.
+
 ### Non fatto
 
-- Commit del bugfix `aria-current` (in attesa di via libera dell'utente).
-- Test di regressione dedicato all'evidenziazione del tab attivo (la suite non lo copriva: il bug è
-  passato inosservato per tre cicli).
+- Commit del test di regressione 13 (in attesa di via libera dell'utente).
+
+## Sessione 2026-08-09 — ciclo 4
+
+### Fatto
+
+- Eliminato il vicolo cieco di "Oggi": a piano vuoto la vista propone la chiusura della settimana
+  tramite il dialogo esistente e, dopo la chiusura, l'avvio esplicito della settimana successiva.
+- Reso l'anticipo incatenabile una settimana alla volta. Ogni passaggio richiede la chiusura della
+  settimana attiva; gli anticipi multipli vengono riassorbiti dal calendario e gli import fuori
+  scala sono limitati alla S58.
+- Centralizzata l'azione di anticipo, mantenuto l'annullamento verso la settimana di calendario e
+  corretto il messaggio del timer quando non esistono attività selezionabili.
+- Aggiornata `APP_VERSION` a 3.3.0; `SCHEMA_VERSION` resta 3 e non serve migrazione.
+- Estesi i test CORE da 47 a 49 e i test browser da 13 a 15. Risultato finale:
+  `npm test` 49/49 e `npm run test:browser` 15/15, senza `pageerror` o `console.error`.
+- Verificato che `weekForDate` è testualmente invariata, che restano 10 tab e 10 pannelli e che i
+  vincoli offline e il limite di 200 caratteri per riga continuano a passare.
+
+### Nota di verifica
+
+- Il piano citava 146 task e 399,5 ore in una nota storica: il repository reale contiene 145 task e
+  398,5 ore, valori confermati dalla suite.
+- `npx prettier --check diario-studio.html tests/**/*.cjs` resta rosso su 9 file; lo stesso controllo
+  fallisce sugli stessi 9 file letti da `HEAD`, quindi è debito di formattazione preesistente e non è
+  stato applicato un rewrite globale fuori scope.
+- Nessun commit, stash, reset, checkout o modifica alla copia esterna sul Desktop.
+
+### Fase 3 ciclo 4 — revisione: APPROVATO
+
+Verificato da Claude sul filesystem reale, non sulla parola del report — dettaglio in
+`.ai-handoff/CLAUDE_REVIEW.md`:
+
+- `npm test` 49/49 e `npm run test:browser` 15/15, rieseguiti da me.
+- Verifica end-to-end con uno script indipendente dai test di Codex: caso A (settimana finita non
+  chiusa), apertura del dialogo di chiusura vero, caso B (S1→S2), **incatenamento S2→S3** con
+  `anticipoSettimana` persistito a 3, annullamento che riporta alla S1. Zero errori in console.
+- `weekForDate` testualmente identica a `HEAD` (il primo confronto dava differenza: era un artefatto
+  CRLF di `git show`, non una modifica).
+- Fallimento Prettier confermato preesistente: exit 1 sia sulla versione attuale sia su quella letta
+  da `HEAD`.
+- Test browser 13 non committato preservato; copia sul Desktop intatta; nessun commit nuovo.
+
+Correzione a una mia affermazione del ciclo 3: avevo scritto «399,5 h su 146 task». I valori reali
+sono **398,5 ore su 145 task**, ed erano già questi allora. La conclusione di quella review
+(invarianza delle ore, nessun dato curricolare perso) resta valida; erano sbagliate le cifre.
+
+### Correzione al CLAUDE.md globale
+
+Il file affermava che il job Codex in background manda «una notifica automatica al completamento».
+È falso: la notifica che arriva è quella del *subagente forwarder*, che termina in pochi secondi dopo
+aver inoltrato il task. Sostituito con il funzionamento reale (`/codex:status`, watch da armare a
+mano), più il fatto che il modello viene da `~/.codex/config.toml` e che il workspace scrivibile del
+plugin resta ancorato alla directory di avvio della sessione. Rimossi i riferimenti al fallback
+`.ai-router`, inutilizzato dal 29 luglio; gli script restano sul disco.

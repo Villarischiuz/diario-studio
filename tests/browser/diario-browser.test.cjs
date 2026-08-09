@@ -53,6 +53,10 @@ function assertNoBrowserErrors(consoleErrors, pageErrors) {
 async function closeCurrentWeekAsPartial(page) {
   await page.getByRole('tab', { name: 'Settimana', exact: true }).click();
   await page.locator('#btnChiudiWk').click();
+  await saveOpenWeekAsPartial(page);
+}
+
+async function saveOpenWeekAsPartial(page) {
   await page.locator('#weekDialog[open]').waitFor();
   await page.locator('#weekEvidence').fill('test://prova-settimana');
   await page.locator('#weekActualHours').fill('18');
@@ -62,6 +66,25 @@ async function closeCurrentWeekAsPartial(page) {
   await page.locator('input[name=weekDecision][value=parziale]').check();
   await page.locator('#weekSave').click();
   await page.locator('#weekDialog').waitFor({ state: 'hidden' });
+}
+
+async function completeWeekTasks(page, week) {
+  await page.evaluate(n => {
+    const key = 'diarioStudioSI.v3';
+    const state = JSON.parse(localStorage.getItem(key));
+    weekByNumber(n).tasks.forEach((_, i) => {
+      state.task[`w${n}.${i}`] = {
+        trackedMinutes: 0,
+        status: 'done',
+        acceptanceConfirmed: true,
+        evidence: [],
+        completedAt: todayIso(),
+        note: ''
+      };
+    });
+    localStorage.setItem(key, JSON.stringify(state));
+  }, week);
+  await page.reload();
 }
 
 test('1. boot pulito su file://', { timeout: 20_000 }, async () => {
@@ -219,7 +242,7 @@ test('7. import corrotto non muta lo storage; export contiene metadata', { timeo
     const chunks = [];
     for await (const chunk of stream) chunks.push(chunk);
     const payload = JSON.parse(Buffer.concat(chunks).toString('utf8'));
-    assert.equal(payload.meta.appVersion, '3.2.0');
+    assert.equal(payload.meta.appVersion, '3.3.0');
     assert.equal(payload.meta.schemaVersion, 3);
     assert.match(payload.meta.exportedAt, /^\d{4}-\d{2}-\d{2}T/);
     assertNoBrowserErrors(consoleErrors, pageErrors);
@@ -314,7 +337,7 @@ test('11. Percorso fonde griglia, dettaglio, gate, traguardi e revisioni', { tim
   }
 });
 
-test('12. chiusura consente un anticipo esplicito, limitato e reversibile', { timeout: 30_000 }, async () => {
+test('12. chiusura consente un anticipo esplicito, una settimana alla volta e reversibile', { timeout: 30_000 }, async () => {
   const { context, page, consoleErrors, pageErrors } = await openApp();
   try {
     await closeCurrentWeekAsPartial(page);
@@ -335,6 +358,97 @@ test('12. chiusura consente un anticipo esplicito, limitato e reversibile', { ti
     await page.getByRole('tab', { name: 'Oggi', exact: true }).click();
     assert.match(await page.locator('#oggiSott').innerText(), /Settimana 1 di 58/);
     assert.equal(await page.locator('#oggiAnticipo').isHidden(), true);
+    assertNoBrowserErrors(consoleErrors, pageErrors);
+  } finally {
+    await context.close();
+  }
+});
+
+test('13. l\'evidenziazione visiva segue il tab aperto, non resta su Oggi', { timeout: 30_000 }, async () => {
+  const { context, page, consoleErrors, pageErrors } = await openApp();
+  try {
+    const nomi = await page.locator('[role=tab]').evaluateAll(tabs => tabs.map(tab => tab.dataset.t));
+    assert.equal(nomi.length, 10);
+    for (const nome of nomi) {
+      await page.locator(`#tab-${nome}`).click();
+      // l'evidenziazione non deve dipendere solo da aria-selected: il CSS usa aria-current
+      const stato = await page.evaluate(() => ({
+        current: [...document.querySelectorAll('[role=tab]')]
+          .filter(tab => tab.getAttribute('aria-current') === 'true')
+          .map(tab => tab.dataset.t),
+        sottolineati: [...document.querySelectorAll('[role=tab]')]
+          .filter(tab => getComputedStyle(tab).borderBottomColor !== 'rgba(0, 0, 0, 0)')
+          .map(tab => tab.dataset.t),
+        pannelli: [...document.querySelectorAll('[role=tabpanel]')]
+          .filter(panel => !panel.hidden)
+          .map(panel => panel.id)
+      }));
+      assert.deepEqual(stato.current, [nome], `aria-current su ${nome}`);
+      assert.deepEqual(stato.sottolineati, [nome], `bordo evidenziato su ${nome}`);
+      assert.deepEqual(stato.pannelli, [`s-${nome}`], `pannello visibile su ${nome}`);
+    }
+    assertNoBrowserErrors(consoleErrors, pageErrors);
+  } finally {
+    await context.close();
+  }
+});
+
+test('14. Oggi offre la chiusura e poi l’avvio della settimana successiva', { timeout: 30_000 }, async () => {
+  const { context, page, consoleErrors, pageErrors } = await openApp();
+  try {
+    await completeWeekTasks(page, 1);
+    assert.match(await page.locator('#pianoOggi').innerText(), /Nessuna attività aperta nella S1/);
+    assert.match(await page.locator('#oggiVuotoMsg').innerText(), /completato tutte le attività della S1/);
+    assert.equal(await page.locator('#oggiVuotoAz').innerText(), 'Chiudi la settimana S1');
+
+    await page.locator('#btnStart').click();
+    assert.equal(
+      await page.locator('#toast').innerText(),
+      'Nessuna attività aperta: chiudi la settimana per sbloccare la successiva.'
+    );
+
+    await page.locator('#oggiVuotoAz').click();
+    await page.locator('#weekDialog[open]').waitFor();
+    assert.equal(await page.locator('#weekDialogTitle').innerText(), 'Chiusura settimana 1');
+    await saveOpenWeekAsPartial(page);
+
+    await page.getByRole('tab', { name: 'Oggi', exact: true }).click();
+    assert.match(await page.locator('#oggiVuotoMsg').innerText(), /S1 è chiusa[\s\S]*S2/);
+    assert.equal(await page.locator('#oggiVuotoAz').innerText(), 'Inizia la S2');
+    await page.locator('#oggiVuotoAz').click();
+    assert.match(await page.locator('#oggiSott').innerText(), /Settimana 2 di 58/);
+    assert.match(await page.locator('#oggiAnticipo').innerText(), /In anticipo di \d+ giorn/i);
+    assert.equal(await page.locator('#oggiVuoto').isHidden(), true);
+    assert.ok(await page.locator('#pianoOggi > li').count() > 0);
+    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('diarioStudioSI.v3')).anticipoSettimana), 2);
+    assertNoBrowserErrors(consoleErrors, pageErrors);
+  } finally {
+    await context.close();
+  }
+});
+
+test('15. due anticipi consecutivi restano espliciti e annullabili', { timeout: 30_000 }, async () => {
+  const { context, page, consoleErrors, pageErrors } = await openApp();
+  try {
+    await closeCurrentWeekAsPartial(page);
+    await page.locator('#btnAnticipaWk').click();
+    await completeWeekTasks(page, 2);
+
+    assert.match(await page.locator('#oggiSott').innerText(), /Settimana 2 di 58/);
+    assert.equal(await page.locator('#oggiVuotoAz').innerText(), 'Chiudi la settimana S2');
+    await page.locator('#oggiVuotoAz').click();
+    await saveOpenWeekAsPartial(page);
+
+    await page.getByRole('tab', { name: 'Oggi', exact: true }).click();
+    assert.equal(await page.locator('#oggiVuotoAz').innerText(), 'Inizia la S3');
+    await page.locator('#oggiVuotoAz').click();
+    assert.match(await page.locator('#oggiSott').innerText(), /Settimana 3 di 58/);
+    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('diarioStudioSI.v3')).anticipoSettimana), 3);
+
+    await page.getByRole('tab', { name: 'Settimana', exact: true }).click();
+    await page.locator('#btnAnnullaAnticipo').click();
+    assert.match(await page.locator('#wkTitolo').innerText(), /^S1/);
+    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('diarioStudioSI.v3')).anticipoSettimana), 0);
     assertNoBrowserErrors(consoleErrors, pageErrors);
   } finally {
     await context.close();

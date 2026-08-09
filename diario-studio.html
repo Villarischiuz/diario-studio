@@ -343,6 +343,10 @@ legend{font-weight:600;padding:0 .3rem}
     <div class="card">
       <div class="spread"><h3>Piano di oggi</h3><span class="small muted" id="budgetOggi">—</span></div>
       <ul class="tasks" id="pianoOggi"></ul>
+      <div id="oggiVuoto" hidden style="margin-top:.6rem">
+        <p class="small" id="oggiVuotoMsg"></p>
+        <button class="btn primary" id="oggiVuotoAz" style="margin-top:.5rem"></button>
+      </div>
       <div class="bar" style="margin-top:.8rem"><i id="barOggi" style="width:0"></i></div>
       <p class="small muted" style="margin-top:.4rem" id="oggiProg">—</p>
     </div>
@@ -5651,7 +5655,7 @@ const PRINCIPI = [
   },
 ];
 
-const APP_VERSION = "3.2.0",
+const APP_VERSION = "3.3.0",
   SCHEMA_VERSION = 3,
   PERSIST_MS = 45000,
   MAX_TASK_MINUTES = 6000;
@@ -5782,25 +5786,19 @@ function weekForDate(inizio, data) {
 }
 function activeWeekInfo(state, date) {
   const calendarWeek = weekForDate(state.inizio, date),
+    maxWeek = totalCurriculumWeeks(),
     requested = Math.floor(Number(state.anticipoSettimana) || 0),
-    nextWeek = Math.min(calendarWeek + 1, totalCurriculumWeeks()),
-    nextStart = addDays(state.inizio, (nextWeek - 1) * 7),
-    daysAhead = nextWeek > calendarWeek ? diffDays(date, nextStart) : 0,
-    anticipated = requested === nextWeek && daysAhead > 0;
-  return {
-    calendarWeek,
-    activeWeek: anticipated ? nextWeek : calendarWeek,
-    daysAhead: anticipated ? daysAhead : 0,
-    anticipated,
-  };
+    activeWeek = Math.min(Math.max(calendarWeek, requested), maxWeek),
+    anticipated = activeWeek > calendarWeek,
+    weekStart = addDays(state.inizio, (activeWeek - 1) * 7),
+    daysAhead = anticipated ? diffDays(date, weekStart) : 0;
+  return { calendarWeek, activeWeek, daysAhead, anticipated };
 }
 function canAnticipateWeek(state, week, date) {
   const info = activeWeekInfo(state, date),
     n = Number(week);
   return (
-    !info.anticipated &&
-    info.daysAhead === 0 &&
-    n === info.calendarWeek &&
+    n === info.activeWeek &&
     n < totalCurriculumWeeks() &&
     !!state.chiuse[String(n)] &&
     diffDays(date, addDays(state.inizio, n * 7)) > 0
@@ -7237,11 +7235,10 @@ $("#taskForm").addEventListener("submit", (e) => {
   closeDialog($("#taskDialog"), "saved");
   renderHeaderAnd(activeTab);
 });
-function planToday() {
-  const n = activeWeekNumber(),
-    budget = Math.round(
-      ((S.ore[weekByNumber(n).m] || 0) * 60) / Math.max(S.giorni.length, 1),
-    ),
+function planToday(n = activeWeekNumber()) {
+  const budget = Math.round(
+    ((S.ore[weekByNumber(n).m] || 0) * 60) / Math.max(S.giorni.length, 1),
+  ),
     list = [];
   let acc = 0;
   weekByNumber(n).tasks.forEach((t, i) => {
@@ -7255,12 +7252,26 @@ function planToday() {
   });
   return { n, budget, list };
 }
+function anticipaSettimanaAttiva(tab) {
+  const today = todayIso(),
+    info = activeWeekInfo(S, today);
+  if (!canAnticipateWeek(S, info.activeWeek, today)) {
+    toast("Chiudi la settimana corrente prima di anticipare la prossima.");
+    return false;
+  }
+  S.anticipoSettimana = info.activeWeek + 1;
+  S.wkView = S.anticipoSettimana;
+  salva();
+  renderHeaderAnd(tab);
+  toast("Settimana successiva impostata come attiva.");
+  return true;
+}
 function renderOggi() {
   const o = todayIso(),
     advance = activeWeekInfo(S, o),
     n = advance.activeWeek,
     w = weekByNumber(n),
-    p = planToday(),
+    p = planToday(n),
     pr = weeklyProgress(S, n);
   $("#oggiData").textContent = dataLunga(o).replace(/^\w/, (c) =>
     c.toUpperCase(),
@@ -7288,13 +7299,51 @@ ${esc(S.quando)}, <b>allora</b> \
 ${esc(S.allora)}.</div>`
       : ("<span class=\"small muted\">Definisci il tuo " +
         "innesco in Impostazioni.</span>");
-  const ul = $("#pianoOggi");
+  const ul = $("#pianoOggi"),
+    empty = $("#oggiVuoto"),
+    emptyMessage = $("#oggiVuotoMsg"),
+    emptyAction = $("#oggiVuotoAz");
   ul.innerHTML = "";
   p.list.forEach((x) => ul.appendChild(taskRow(x.n, x.i, false, true)));
-  if (!p.list.length)
+  empty.hidden = !!p.list.length;
+  emptyAction.hidden = true;
+  delete emptyAction.dataset.azione;
+  if (!p.list.length) {
     ul.innerHTML =
-      ("<li class=\"muted small\">Nessuna attività aperta " +
-      "nella settimana.</li>");
+      `<li class="muted small">Nessuna attività aperta nella S${n}.</li>`;
+    const closed = !!S.chiuse[String(n)],
+      canAdvance = canAnticipateWeek(S, n, o);
+    if (!closed) {
+      emptyMessage.textContent =
+        "Hai completato tutte le attività della S" +
+        n +
+        ". Chiudi la settimana per sbloccare la successiva.";
+      emptyAction.textContent = "Chiudi la settimana S" + n;
+      emptyAction.dataset.azione = "chiudi";
+      emptyAction.hidden = false;
+    } else if (canAdvance) {
+      emptyMessage.textContent =
+        "S" +
+        n +
+        " è chiusa. Puoi iniziare la S" +
+        (n + 1) +
+        " in anticipo sul calendario.";
+      emptyAction.textContent = "Inizia la S" + (n + 1);
+      emptyAction.dataset.azione = "anticipa";
+      emptyAction.hidden = false;
+    } else if (n === totalCurriculumWeeks()) {
+      emptyMessage.textContent = "Hai chiuso l’ultima settimana del percorso.";
+    } else {
+      emptyMessage.textContent =
+        "S" +
+        n +
+        " è chiusa e la S" +
+        (n + 1) +
+        " inizia " +
+        dataLunga(addDays(S.inizio, n * 7)) +
+        ": goditi la pausa o ripassa.";
+    }
+  }
   $("#budgetOggi").textContent = "budget · " + hm(p.budget);
   $("#barOggi").style.width = (pr.completionRate * 100).toFixed(1) + "%";
   $("#oggiProg").textContent =
@@ -8254,7 +8303,13 @@ function tick() {
 function startPauseTimer() {
   const now = Date.now();
   if (timerMode === "work") {
-    if (!attivo) return toast("Seleziona prima un’attività.");
+    if (!attivo)
+      return toast(
+        planToday().list.length
+          ? "Seleziona prima un’attività."
+          : ("Nessuna attività aperta: chiudi la settimana per " +
+            "sbloccare la successiva."),
+      );
     if (ensureTask(attivo.n, attivo.i).status === "done")
       return toast("Il timer non parte su un’attività completata.");
   }
@@ -8409,18 +8464,21 @@ $("#wkOggi").addEventListener("click", () => {
   salva();
   renderSettimana();
 });
-$("#btnAnticipaWk").addEventListener("click", () => {
-  const today = todayIso(),
-    info = activeWeekInfo(S, today);
-  if (!canAnticipateWeek(S, S.wkView, today)) {
-    toast("Chiudi la settimana corrente prima di anticipare la prossima.");
+$("#btnAnticipaWk").addEventListener("click", () =>
+  anticipaSettimanaAttiva("settimana"),
+);
+$("#oggiVuotoAz").addEventListener("click", (e) => {
+  const action = e.currentTarget.dataset.azione;
+  if (action === "anticipa") {
+    anticipaSettimanaAttiva("oggi");
     return;
   }
-  S.anticipoSettimana = info.calendarWeek + 1;
-  S.wkView = S.anticipoSettimana;
-  salva();
-  renderHeaderAnd("settimana");
-  toast("Settimana successiva impostata come attiva.");
+  if (action === "chiudi") {
+    S.wkView = activeWeekNumber();
+    salva();
+    vaiA("settimana");
+    $("#btnChiudiWk").click();
+  }
 });
 $("#btnAnnullaAnticipo").addEventListener("click", () => {
   S.anticipoSettimana = 0;

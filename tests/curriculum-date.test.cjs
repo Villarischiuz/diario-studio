@@ -60,7 +60,7 @@ test('settimana prima/dopo il percorso viene limitata', () => {
   assert.equal(c.weekForDate('2026-08-03', '2030-01-01'), 58);
 });
 
-test('anticipo esplicito resta entro calendario + 1 ed è assorbito dalla data', () => {
+test('anticipo esplicito è incatenabile una settimana chiusa alla volta', () => {
   const state = c.createDefaultState('2026-08-03');
   assert.deepEqual({ ...c.activeWeekInfo(state, '2026-08-08') }, {
     calendarWeek: 1,
@@ -77,14 +77,42 @@ test('anticipo esplicito resta entro calendario + 1 ed è assorbito dalla data',
     daysAhead: 2,
     anticipated: true
   });
-  state.chiuse['2'] = { decision: 'completa' };
   assert.equal(c.canAnticipateWeek(state, 2, '2026-08-08'), false);
-  assert.deepEqual({ ...c.activeWeekInfo(state, '2026-08-10') }, {
-    calendarWeek: 2,
-    activeWeek: 2,
+  state.chiuse['2'] = { decision: 'completa' };
+  assert.equal(c.canAnticipateWeek(state, 2, '2026-08-08'), true);
+  state.anticipoSettimana = 3;
+  assert.deepEqual({ ...c.activeWeekInfo(state, '2026-08-08') }, {
+    calendarWeek: 1,
+    activeWeek: 3,
+    daysAhead: 9,
+    anticipated: true
+  });
+});
+
+test('anticipo multiplo viene riassorbito quando il calendario lo raggiunge', () => {
+  const state = c.createDefaultState('2026-08-03');
+  state.anticipoSettimana = 3;
+  assert.deepEqual({ ...c.activeWeekInfo(state, '2026-08-17') }, {
+    calendarWeek: 3,
+    activeWeek: 3,
     daysAhead: 0,
     anticipated: false
   });
+  assert.deepEqual({ ...c.activeWeekInfo(state, '2026-08-10') }, {
+    calendarWeek: 2,
+    activeWeek: 3,
+    daysAhead: 7,
+    anticipated: true
+  });
+});
+
+test('anticipo importato viene limitato al curriculum e non supera l’ultima settimana', () => {
+  const state = c.createDefaultState('2026-08-03');
+  state.anticipoSettimana = 999;
+  assert.equal(c.activeWeekInfo(state, '2026-08-08').activeWeek, c.totalCurriculumWeeks());
+  state.anticipoSettimana = c.totalCurriculumWeeks();
+  state.chiuse[String(c.totalCurriculumWeeks())] = { decision: 'completa' };
+  assert.equal(c.canAnticipateWeek(state, c.totalCurriculumWeeks(), '2026-08-08'), false);
 });
 
 test('giorni attivi include correttamente domenica = 0', () => {
