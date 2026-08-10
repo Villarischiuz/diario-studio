@@ -201,6 +201,7 @@ li.done .fonti{opacity:.45}
   background:linear-gradient(115deg,var(--bg2),var(--bg3));padding:.8rem}
 .extra[data-kind="debug"]{border-left-color:var(--acc3)}
 .extra[data-kind="industrial"]{border-left-color:var(--acc)}
+.extra[data-kind="trappola"]{border-left-color:var(--bad)}
 .extra-head{display:flex;gap:.6rem;justify-content:space-between;align-items:flex-start;margin-bottom:.45rem}
 .extra-type{font-family:var(--mono);font-size:.66rem;letter-spacing:.07em;text-transform:uppercase;color:var(--fg3)}
 .extra-prompt{font-size:.9rem;line-height:1.48}
@@ -290,6 +291,7 @@ legend{font-weight:600;padding:0 .3rem}
       <button data-t="oggi" id="tab-oggi" role="tab" aria-controls="s-oggi" aria-selected="true" tabindex="0" aria-current="true">Oggi</button>
       <button data-t="settimana" id="tab-settimana" role="tab" aria-controls="s-settimana" aria-selected="false" tabindex="-1">Settimana</button>
       <button data-t="percorso" id="tab-percorso" role="tab" aria-controls="s-percorso" aria-selected="false" tabindex="-1">Percorso</button>
+      <button data-t="mooc" id="tab-mooc" role="tab" aria-controls="s-mooc" aria-selected="false" tabindex="-1">MOOC</button>
       <button data-t="corsi" id="tab-corsi" role="tab" aria-controls="s-corsi" aria-selected="false" tabindex="-1">Corsi</button>
       <button data-t="ripasso" id="tab-ripasso" role="tab" aria-controls="s-ripasso" aria-selected="false" tabindex="-1">Ripasso</button>
       <button data-t="diario" id="tab-diario" role="tab" aria-controls="s-diario" aria-selected="false" tabindex="-1">Diario</button>
@@ -482,6 +484,22 @@ legend{font-weight:600;padding:0 .3rem}
     <ul id="milestone" style="display:grid;gap:.55rem"></ul>
   </div>
   <div class="card"><h3>Cronologia revisioni</h3><div id="revisioniLista" class="small muted"></div></div>
+</section>
+
+<!-- ============ MOOC ============ -->
+<section id="s-mooc" role="tabpanel" aria-labelledby="tab-mooc" tabindex="0" hidden>
+  <h2 class="sec">Esercizi di fine parte</h2>
+  <p class="lede">Non sono esercizi del MOOC: falli quando hai finito una parte, usando soltanto
+    la teoria vista fino a quel momento.</p>
+  <div class="card">
+    <div class="spread"><h3>Stato del percorso MOOC</h3><span id="moocOverall">—</span></div>
+    <p id="moocActiveParts" class="small">—</p>
+    <p class="small muted" style="margin-top:.35rem">Se sul MOOC sei più avanti del piano, apri
+      direttamente la parte che hai appena finito.</p>
+    <p class="small muted" style="margin-top:.35rem">Il percorso copre le parti 1–9; le parti
+      10–14 del corso avanzato non sono nel piano, da S10 in poi si usano altre fonti.</p>
+  </div>
+  <div id="moocParts"></div>
 </section>
 
 <!-- ============ CORSI ============ -->
@@ -1996,6 +2014,12 @@ const CUR = [
         sources: [
           s(
             "helsinki",
+            ("Parte 2, sezioni 1–3: Programming terminology, " +
+             "More conditionals, Combining conditions"),
+            "https://programming-26.mooc.fi/part-2",
+          ),
+          s(
+            "helsinki",
             "Parte 2, sezione 4: Simple loops",
             "https://programming-26.mooc.fi/part-2",
           ),
@@ -2242,6 +2266,12 @@ const CUR = [
           "scorrere, metodi principali"),
         estimatedHours: 3.5,
         sources: [
+          s(
+            "helsinki",
+            ("Parte 4, sezione 1: The VS Code editor, Python " +
+             "interpreter and built-in debugging tool"),
+            "https://programming-26.mooc.fi/part-4",
+          ),
           s(
             "helsinki",
             "Parte 4, sezione 3: Lists",
@@ -2673,6 +2703,16 @@ const CUR = [
             "helsinki",
             ("Parte 7: Modules, Data processing e Creating your " +
             "own modules"),
+            "https://programming-26.mooc.fi/part-7",
+          ),
+          s(
+            "helsinki",
+            "Parte 7, sezioni 2–3: Randomness e Times and dates",
+            "https://programming-26.mooc.fi/part-7",
+          ),
+          s(
+            "helsinki",
+            "Parte 7, sezione 6: More Python features",
             "https://programming-26.mooc.fi/part-7",
           ),
         ],
@@ -5655,7 +5695,7 @@ const PRINCIPI = [
   },
 ];
 
-const APP_VERSION = "3.3.0",
+const APP_VERSION = "3.4.0",
   SCHEMA_VERSION = 3,
   PERSIST_MS = 45000,
   MAX_TASK_MINUTES = 6000;
@@ -6160,6 +6200,7 @@ function createDefaultState(inizio = "") {
     anticipoSettimana: 0,
     task: {},
     extraExercises: {},
+    moocPartExercises: {},
     adaptiveProfile: {
       timeMultiplier: 1,
       challengeLevel: 0,
@@ -6244,6 +6285,13 @@ function normalizeV3(raw, inizio = "") {
   Object.entries(raw.extraExercises || {}).forEach(([k, x]) => {
     out.extraExercises[k] = Object.assign(
       emptyExtraExerciseState(),
+      clone(x),
+    );
+  });
+  out.moocPartExercises = {};
+  Object.entries(raw.moocPartExercises || {}).forEach(([k, x]) => {
+    out.moocPartExercises[k] = Object.assign(
+      emptyMoocExerciseState(),
       clone(x),
     );
   });
@@ -6447,6 +6495,7 @@ function validaStato(input, migrationDate = "1970-01-01", inizio = "") {
       "gates",
       "euristiche",
       "extraExercises",
+      "moocPartExercises",
       "adaptiveProfile",
       "adaptiveRecommendations",
     ];
@@ -6713,6 +6762,738 @@ function extraProgress(state, n) {
     attempted,
     rate: exercises.length ? done / exercises.length : 0,
   };
+}
+const MOOC_PARTS = [
+  {
+    part: 1,
+    title: "Primo contatto: input, variabili, aritmetica, condizioni",
+    sections: [
+      "1.1 Getting started",
+      "1.2 Information from the user",
+      "1.3 More about variables",
+      "1.4 Arithmetic operations",
+      "1.5 Conditional statements",
+    ],
+    weeks: [1],
+    newHere: "Il programma parla con chi lo usa e prende la prima decisione.",
+    allowed:
+      ("print, input, conversioni int()/float()/str(), operatori aritmetici " +
+       "compresi // e %, if/elif/else, confronti."),
+    notYet: "cicli, funzioni, liste, file.",
+    exercises: [
+      {
+        id: "p1.consolidamento",
+        type: "consolidamento",
+        label: "Consolidamento",
+        prompt:
+          (("Scrivi un convertitore di pressione di processo: chiedi un valore in " +
+            "bar e stampalo in pascal e in psi con tre decimali. Prima di scrivere ") +
+           ("una riga di codice calcola a mano il risultato per 1,5 bar e tienilo " +
+            "accanto alla tastiera.")),
+        constraints:
+          (("Nessun ciclo e nessuna funzione. Ogni fattore di conversione sta in " +
+            "una variabile con nome parlante, non dentro l'espressione.")),
+        success:
+          (("I tre numeri stampati coincidono con il calcolo a mano e ogni valore " +
+            "compare accanto alla propria unità.")),
+        future:
+          (("In Smart transducers and measurement un numero senza unità non è una " +
+            "misura: è un'opinione.")),
+      },
+      {
+        id: "p1.industriale",
+        type: "industriale",
+        label: "Scenario industriale",
+        prompt:
+          (("Un operatore digita i pezzi prodotti e i pezzi scartati di un turno. " +
+            "Calcola pezzi buoni e percentuale di scarto, poi classifica il turno: ") +
+           ("OK sotto il 2%, ATTENZIONE fino al 5%, FERMO oltre. Il caso 'zero " +
+            "pezzi prodotti' va trattato prima del calcolo, non dopo l'errore.")),
+        constraints:
+          (("Decidi e scrivi in un commento, prima di programmare, in quale classe " +
+            "cadono esattamente 2,0% e 5,0%. Niente try/except: qui si previene con ") +
+           "un confronto, non si cattura."),
+        success:
+          (("Con 0 pezzi prodotti il programma stampa un messaggio sensato e non " +
+            "divide per zero; i due valori di confine finiscono nella classe che ") +
+           "avevi dichiarato."),
+        future:
+          (("È il fattore qualità dell'OEE, il primo indicatore che ti chiederanno " +
+            "di calcolare in Operations and maintenance management.")),
+      },
+      {
+        id: "p1.trappola",
+        type: "trappola",
+        label: "Trappola nota",
+        prompt:
+          (("Riprendi il programma sopra e provalo con i valori di confine esatti, " +
+            "poi con la virgola al posto del punto decimale, poi con uno spazio ") +
+           ("davanti al numero. Per ogni prova scrivi prima cosa credi che succeda, " +
+            "poi esegui e confronta.")),
+        constraints:
+          "Una prova alla volta, previsione scritta prima. Conserva le tre righe di esito.",
+        success:
+          (("Sai dire quale delle tre prove interrompe il programma e in quale punto " +
+            "esatto, e la tua previsione sbagliata è annotata insieme al motivo.")),
+        future:
+          (("I dati che arrivano dal campo sono sporchi per definizione: separare " +
+            "'valore assente', 'valore illeggibile' e 'valore fuori scala' è metà ") +
+           "del lavoro di un ingegnere dei dati d'impianto."),
+      },
+    ],
+  },
+  {
+    part: 2,
+    title: "Condizioni composte e primi cicli",
+    sections: [
+      "2.1 Programming terminology",
+      "2.2 More conditionals",
+      "2.3 Combining conditions",
+      "2.4 Simple loops",
+    ],
+    weeks: [2],
+    newHere: "Il programma ripete e combina più condizioni in una sola decisione.",
+    allowed:
+      "tutto della Parte 1, più condizioni annidate, and/or/not, while con contatore.",
+    notYet: "funzioni, liste, stringhe manipolate, file.",
+    exercises: [
+      {
+        id: "p2.consolidamento",
+        type: "consolidamento",
+        label: "Consolidamento",
+        prompt:
+          (("Stampa il piano orario di un turno da 8 ore: per ogni ora, l'ora stessa " +
+            "e i pezzi cumulati a ritmo costante, dove il ritmo lo chiedi ") +
+           "all'utente. Un solo while, nessuna riga scritta a mano."),
+        constraints:
+          (("Il numero di ore è una variabile in cima al programma. Nessuna print " +
+            "ripetuta fuori dal ciclo.")),
+        success:
+          (("Escono esattamente 8 righe; portando le ore a 12 ne escono 12 senza " +
+            "toccare altro.")),
+        future:
+          (("Produzione cumulata e ritmo sono il modo in cui si legge un turno in " +
+            "Process Plant Operations and Control.")),
+      },
+      {
+        id: "p2.industriale",
+        type: "industriale",
+        label: "Scenario industriale",
+        prompt:
+          (("Sorveglianza a soglia doppia: leggi una temperatura alla volta finché " +
+            "l'operatore scrive FINE. Segnala ALLARME se una lettura supera 85 °C, ") +
+           "oppure se due letture consecutive superano 75 °C."),
+        constraints:
+          (("Niente liste: la memoria delle letture precedenti sta in variabili di " +
+            "appoggio che aggiorni tu. Il conteggio dei consecutivi si azzera quando ") +
+           "una lettura rientra."),
+        success:
+          (("Due superamenti separati da una lettura normale non fanno scattare " +
+            "l'allarme; due di fila sì. Provalo con almeno cinque sequenze diverse.")),
+        future:
+          (("Il filtro anti-falso-allarme è la prima cosa che si aggiunge a una " +
+            "soglia in un impianto vero: senza, la sala controllo impara a ignorare ") +
+           "gli allarmi."),
+      },
+      {
+        id: "p2.trappola",
+        type: "trappola",
+        label: "Trappola nota",
+        prompt:
+          (("Scrivi di proposito un ciclo che non finisce, prevedi cosa vedrai, " +
+            "eseguilo e fermalo. Poi correggilo cambiando una sola riga e scrivi ") +
+           "quale condizione di avanzamento mancava."),
+        constraints:
+          "Una riga sola di correzione. Se ne servono due, non avevi capito il difetto.",
+        success:
+          "Sai nominare la variabile che non avanzava e il punto in cui doveva cambiare.",
+        future:
+          (("Un'iterazione che non converge dentro un anello di controllo non è un " +
+            "fastidio: è un fermo linea.")),
+      },
+    ],
+  },
+  {
+    part: 3,
+    title: "Cicli con condizione, stringhe, funzioni",
+    sections: [
+      "3.1 Loops with conditions",
+      "3.2 Working with strings",
+      "3.3 More loops",
+      "3.4 Defining functions",
+    ],
+    weeks: [2, 3],
+    newHere:
+      (("Il codice si spezza in funzioni con un nome e un valore di ritorno, e le " +
+        "stringhe diventano dati da leggere.")),
+    allowed:
+      (("tutto fino alla Parte 2, più while con sentinella, indici e slicing di " +
+        "stringhe, len, l'operatore in, def con parametri e return.")),
+    notYet: "liste, split, dizionari, file, try/except.",
+    exercises: [
+      {
+        id: "p3.consolidamento",
+        type: "consolidamento",
+        label: "Consolidamento",
+        prompt:
+          (("Riscrivi il sorvegliante di temperatura in tre funzioni: " +
+            "`celsius_a_kelvin`, `classifica_temperatura` e `formatta_riga`. Nessuna ") +
+           "delle tre stampa: il print vive solo nel programma principale."),
+        constraints:
+          (("Ogni funzione ha un return. Se una funzione ti viene lunga più di dieci " +
+            "righe, hai unito due responsabilità.")),
+        success:
+          (("Puoi cambiare completamente il formato di stampa toccando solo " +
+            "`formatta_riga`, e il calcolo resta invariato.")),
+        future:
+          (("Separare calcolo e output è la condizione perché qualcosa sia " +
+            "verificabile: senza, non potrai testare nulla di ciò che scriverai.")),
+      },
+      {
+        id: "p3.industriale",
+        type: "industriale",
+        label: "Scenario industriale",
+        prompt:
+          (("Un sensore invia letture nel formato `M03;T;78.4` (macchina, grandezza, " +
+            "valore). Scrivi `leggi_codice(codice)` che ne estrae le tre parti e ") +
+           "restituisce un valore sentinella dichiarato quando i campi non sono tre."),
+        constraints:
+          (("Senza `split`: usa `find`, indici e slicing. `split` arriva alla sezione " +
+            "4.6 e il punto dell'esercizio è capire che cosa farà al posto tuo.")),
+        success:
+          (("Funziona con valori di lunghezza diversa (78.4 e 100.25) senza indici " +
+            "scritti a mano, e i codici malformati non producono un risultato ") +
+           "apparentemente valido."),
+        future:
+          (("Prima o poi leggerai un protocollo di macchina che nessuna libreria " +
+            "conosce: quel giorno questa è l'unica tecnica che hai.")),
+      },
+      {
+        id: "p3.trappola",
+        type: "trappola",
+        label: "Trappola nota",
+        prompt:
+          (("Fai fallire `leggi_codice` con la stringa vuota, con due separatori di " +
+            "fila e con spazi attorno ai campi. Trova il punto in cui l'indice esce ") +
+           ("dai limiti e riduci il caso alla stringa più corta che riproduce il " +
+            "difetto.")),
+        constraints:
+          (("Riduci il caso finché togliere un solo carattere fa sparire il problema. " +
+            "Conserva quella stringa.")),
+        success:
+          (("Hai una riga di codice che riproduce il difetto in un secondo e la " +
+            "stessa riga passa dopo la correzione.")),
+        future:
+          (("Il caso minimo che riproduce il difetto è ciò che distingue una " +
+            "segnalazione utile da un 'non funziona'.")),
+      },
+    ],
+  },
+  {
+    part: 4,
+    title: "Liste, iterazione definita, formattazione",
+    sections: [
+      "4.1 The VS Code editor, Python interpreter and built-in debugging tool",
+      "4.2 More functions",
+      "4.3 Lists",
+      "4.4 Definite iteration",
+      "4.5 Print statement formatting",
+      "4.6 More strings and lists",
+    ],
+    weeks: [3, 4],
+    newHere:
+      (("Molti valori stanno in un unico contenitore ordinato, il for scorre una " +
+        "collezione e l'output prende una forma leggibile.")),
+    allowed:
+      (("tutto fino alla Parte 3, più liste (creazione, indici, append, remove, len, " +
+        "slicing, sorted), for con range e su collezioni, f-string con larghezza e ") +
+       ("decimali, split e join, i metodi principali delle stringhe, e il debugger " +
+        "di VS Code della sezione 4.1.")),
+    notYet: "dizionari, tuple, file, try/except, moduli, classi.",
+    exercises: [
+      {
+        id: "p4.consolidamento",
+        type: "consolidamento",
+        label: "Consolidamento",
+        prompt:
+          (("Ricostruisci senza guardare nulla quattro funzioni su una lista di " +
+            "misure: `media`, `minimo`, `massimo` e `conta_fuori_soglia`. Ognuna con ") +
+           ("un for esplicito. Solo dopo, confronta i tuoi risultati con `sum`, `min` " +
+            "e `max`.")),
+        constraints:
+          (("Niente `sum`, `min`, `max` dentro le tue funzioni. Decidi e dichiara in " +
+            "un commento cosa restituiscono su una lista vuota, prima di scoprirlo ") +
+           "per caso."),
+        success:
+          (("Su tre liste diverse — una normale, una con un solo elemento, una vuota " +
+            "— i tuoi risultati coincidono con i built-in o si comportano come ") +
+           "avevi dichiarato."),
+        future:
+          (("Gli aggregati che userai in Optimization and Management of Energy " +
+            "Systems li devi saper rifare a mano, perché è così che ti accorgi quando ") +
+           "una libreria ti sta rispondendo una sciocchezza."),
+      },
+      {
+        id: "p4.industriale",
+        type: "industriale",
+        label: "Scenario industriale",
+        prompt:
+          (("Registro di turno: 24 campionamenti di temperatura in una lista. Produci " +
+            "un rapporto a colonne allineate con f-string — numero del campione, ") +
+           ("valore, scostamento dalla media, un marcatore per i fuori soglia — e in " +
+            "fondo quanti campioni sono fuori soglia e in che percentuale. Soglia ") +
+           "minima e massima stanno in due variabili in cima al file."),
+        constraints:
+          (("Nessuna soglia scritta dentro il codice del ciclo. Le colonne si " +
+            "allineano con la larghezza dei campi f-string, non con spazi contati a ") +
+           "mano."),
+        success:
+          (("Cambiando solo le due variabili di soglia cambia tutto il rapporto, e le " +
+            "colonne restano allineate anche quando un valore passa da due a tre ") +
+           "cifre."),
+        future:
+          (("È la forma minima di un report di processo. L'allineamento non è " +
+            "estetica: un report che si legge male non viene letto, e un indicatore ") +
+           "che nessuno legge non esiste."),
+      },
+      {
+        id: "p4.trappola",
+        type: "trappola",
+        label: "Trappola nota",
+        prompt:
+          (("Scrivi un ciclo che toglie dalla lista i valori fuori scala mentre la sta " +
+            "scorrendo. Prevedi il risultato, eseguilo e guarda quali elementi ") +
+           ("vengono saltati. Poi riscrivilo costruendo una lista nuova, e usa il " +
+            "debugger della sezione 4.1 con un breakpoint dentro il ciclo per ") +
+           "osservare indice e lunghezza a ogni giro."),
+        constraints:
+          (("Il debugger, non le print. Annota indice e len alle prime tre iterazioni " +
+            "di entrambe le versioni.")),
+        success:
+          (("Sai spiegare con indici e lunghezza alla mano perché la prima versione " +
+            "salta elementi, e la seconda conserva tutti i valori validi.")),
+        future:
+          (("Modificare la struttura che stai scorrendo è l'errore che ti tornerà " +
+            "addosso su ogni dataset di misure, e non lancia nessuna eccezione: ti ") +
+           "restituisce solo un risultato sbagliato."),
+      },
+    ],
+  },
+  {
+    part: 5,
+    title: "Liste di liste, riferimenti, dizionari, tuple",
+    sections: [
+      "5.1 More lists",
+      "5.2 References",
+      "5.3 Dictionary",
+      "5.4 Tuple",
+    ],
+    weeks: [5],
+    newHere:
+      (("I dati prendono una forma: chiavi che danno un nome ai valori, tuple che non " +
+        "cambiano, e il fatto che due nomi possano indicare lo stesso oggetto.")),
+    allowed:
+      "tutto fino alla Parte 4, più liste di liste, dizionari, tuple, copie e riferimenti.",
+    notYet: "file, try/except, moduli, classi.",
+    exercises: [
+      {
+        id: "p5.consolidamento",
+        type: "consolidamento",
+        label: "Consolidamento",
+        prompt:
+          (("Rappresenta il turno come un dizionario che associa a ogni macchina la " +
+            "lista delle sue letture. Scrivi `riepilogo(dati)` che restituisce un ") +
+           ("nuovo dizionario macchina → tupla (minimo, media, massimo). La funzione " +
+            "non stampa e non modifica ciò che riceve.")),
+        constraints:
+          (("Nessuna print dentro `riepilogo`. Dopo la chiamata, il dizionario di " +
+            "partenza deve essere identico a prima: verificalo.")),
+        success:
+          (("Il riepilogo è corretto per una macchina con una sola lettura e per una " +
+            "macchina senza letture, in modo dichiarato.")),
+        future:
+          (("Macchina → serie di misure è la struttura con cui rappresenterai " +
+            "qualunque impianto prima di avere un database.")),
+      },
+      {
+        id: "p5.industriale",
+        type: "industriale",
+        label: "Scenario industriale",
+        prompt:
+          (("Definisci una configurazione di soglie come dizionario e assegnala a tre " +
+            "macchine. Cambia la soglia di una sola macchina e guarda cosa succede ") +
+           ("alle altre. Poi correggi in modo che ognuna abbia la propria copia e " +
+            "scrivi in due righe la differenza fra assegnare e copiare.")),
+        constraints:
+          (("Prima osserva il difetto, poi correggi. Se correggi subito non hai " +
+            "imparato niente.")),
+        success:
+          (("Hai due versioni funzionanti, sai indicare la riga che cambia il " +
+            "comportamento e sai dire quale delle due copie serve quando il ") +
+           "dizionario contiene altre liste dentro."),
+        future:
+          (("Una configurazione condivisa per sbaglio fra tre linee produce dati " +
+            "sbagliati che nessun test superficiale vede.")),
+      },
+      {
+        id: "p5.trappola",
+        type: "trappola",
+        label: "Trappola nota",
+        prompt:
+          (("Costruisci una matrice 3 turni × 4 macchine con `[[0] * 4] * 3`, scrivi " +
+            "un valore in una sola cella e osserva. Ricostruiscila nel modo corretto ") +
+           "e dimostra la differenza con un controllo che stampi la matrice intera."),
+        constraints:
+          "Prevedi per iscritto cosa stamperà la matrice prima di eseguire.",
+        success:
+          (("Sai spiegare quante liste esistono davvero nei due casi e la versione " +
+            "corretta modifica una sola cella.")),
+        future:
+          (("Questo errore corrompe i dati in silenzio: nessuna eccezione, solo " +
+            "numeri che non tornano tre giorni dopo.")),
+      },
+    ],
+  },
+  {
+    part: 6,
+    title: "File, errori, ambito delle variabili",
+    sections: [
+      "6.1 Reading files",
+      "6.2 Writing files",
+      "6.3 Handling errors",
+      "6.4 Local and global variables",
+    ],
+    weeks: [6],
+    newHere: "I dati entrano ed escono dal programma, e gli imprevisti smettono di fermarlo.",
+    allowed:
+      (("tutto fino alla Parte 5, più lettura e scrittura di file con with open, " +
+        "try/except, raise, variabili locali e globali.")),
+    notYet: "moduli propri, datetime, random, classi.",
+    exercises: [
+      {
+        id: "p6.consolidamento",
+        type: "consolidamento",
+        label: "Consolidamento",
+        prompt:
+          (("Scrivi a mano un `turno.csv` con intestazione e una ventina di righe, poi " +
+            "rifai il riepilogo della Parte 5 leggendo dal file invece che da ") +
+           ("variabili nel codice. Il formato atteso del file è documentato in cima " +
+            "al programma.")),
+        constraints:
+          (("Nessun percorso assoluto. Il programma deve funzionare anche se lo " +
+            "esegui da un'altra cartella, dicendolo chiaramente quando il file non ") +
+           "c'è."),
+        success:
+          (("Cambiando il contenuto del file cambia il riepilogo senza toccare il " +
+            "codice, e un file inesistente produce un messaggio comprensibile invece ") +
+           "di una traccia di errore."),
+        future:
+          (("Il momento in cui i dati escono dal codice è il momento in cui il tuo " +
+            "programma comincia a essere utile a qualcun altro.")),
+      },
+      {
+        id: "p6.industriale",
+        type: "industriale",
+        label: "Scenario industriale",
+        prompt:
+          (("Batch resiliente: elabora un log in cui una riga su dieci è rotta — " +
+            "campo mancante, virgola al posto del punto, testo dove serve un numero. ") +
+           ("Il programma non si ferma mai: produce il riepilogo delle righe valide e " +
+            "un file `scarti.txt` con numero di riga e motivo dello scarto.")),
+        constraints:
+          (("`except ValueError`, non `except` nudo. Il try circonda la singola riga, " +
+            "non l'intero ciclo.")),
+        success:
+          (("Su un file con 5 righe rotte in 50 restano 45 righe elaborate e 5 " +
+            "scarti, ciascuno ricostruibile dal file degli scarti senza riaprire il ") +
+           "log."),
+        future:
+          (("Un batch notturno che si ferma alla prima riga sporca ti costa la " +
+            "giornata dopo. Uno che scarta in silenzio ti costa la fiducia nel dato.")),
+      },
+      {
+        id: "p6.trappola",
+        type: "trappola",
+        label: "Trappola nota",
+        prompt:
+          (("Metti il try/except attorno all'intero ciclo invece che alla singola riga " +
+            "e conta quante righe valide perdi. Poi restringilo e misura la ") +
+           ("differenza. Infine sostituisci il contatore degli scarti con una " +
+            "variabile globale modificata dentro una funzione e mostra perché il ") +
+           "conteggio diventa inaffidabile."),
+        constraints: "Numeri alla mano nei due casi, non impressioni.",
+        success:
+          (("Sai dire esattamente quante righe valide vengono perse dal try troppo " +
+            "largo e perché la variabile globale rende il risultato dipendente ") +
+           "dall'ordine delle chiamate."),
+        future:
+          "La granularità della gestione degli errori decide quanto dato sopravvive a un incidente.",
+      },
+    ],
+  },
+  {
+    part: 7,
+    title: "Moduli, tempo, elaborazione dati",
+    sections: [
+      "7.1 Modules",
+      "7.2 Randomness",
+      "7.3 Times and dates",
+      "7.4 Data processing",
+      "7.5 Creating your own modules",
+      "7.6 More Python features",
+    ],
+    weeks: [7],
+    newHere: "Il codice si divide in file, e il tempo diventa un dato da trattare con rispetto.",
+    allowed:
+      (("tutto fino alla Parte 6, più i moduli della libreria standard (math, random, " +
+        "datetime), i moduli scritti da te, e le comprensioni di lista.")),
+    notYet: "classi, librerie esterne come pandas.",
+    exercises: [
+      {
+        id: "p7.consolidamento",
+        type: "consolidamento",
+        label: "Consolidamento",
+        prompt:
+          (("Estrai in un tuo modulo `impianto.py` le funzioni di lettura, validazione " +
+            "e aggregazione, e riduci il programma principale a poche righe che si ") +
+           "leggono come la descrizione del processo."),
+        constraints:
+          (("Il modulo non stampa e non chiede input. Il comando per avviare il " +
+            "programma resta lo stesso di prima.")),
+        success:
+          (("Un'altra persona che apre solo il file principale capisce cosa fa il " +
+            "programma senza aprire il modulo.")),
+        future:
+          "È il primo passo verso PlantWatch, il progetto che chiude il tuo primo anno.",
+      },
+      {
+        id: "p7.industriale",
+        type: "industriale",
+        label: "Scenario industriale",
+        prompt:
+          (("Assegna ogni misura al suo turno con `datetime`: turno 1 dalle 6 alle 14, " +
+            "turno 2 dalle 14 alle 22, turno 3 dalle 22 alle 6. Genera i dati di prova ") +
+           "con `random` fissando il seed, così la prova è ripetibile."),
+        constraints:
+          (("Verifica esplicitamente le misure alle 05:59:59, alle 06:00:00 e a " +
+            "cavallo di mezzanotte. Dichiara a quale turno appartengono prima di ") +
+           "eseguire."),
+        success:
+          (("Con lo stesso seed ottieni gli stessi dati, e i tre istanti di confine " +
+            "finiscono nei turni che avevi dichiarato.")),
+        future:
+          (("La maggior parte degli errori sui dati d'impianto non è un errore di " +
+            "calcolo: è un errore di finestra temporale.")),
+      },
+      {
+        id: "p7.trappola",
+        type: "trappola",
+        label: "Trappola nota",
+        prompt:
+          (("Riscrivi tre cicli come comprensioni di lista. Rileggile il giorno dopo e " +
+            "tieni solo quelle che risultano più chiare dell'originale; per le altre ") +
+           "scrivi in una riga perché le hai scartate."),
+        constraints: "Rilettura a distanza di almeno un giorno, non subito.",
+        success:
+          (("Hai una regola tua, scritta, su quando una comprensione aiuta e quando " +
+            "nasconde.")),
+        future:
+          (("Il codice che scriverai lo rileggerai tu fra sei mesi, con molto meno " +
+            "contesto di adesso.")),
+      },
+    ],
+  },
+  {
+    part: 8,
+    title: "Classi e oggetti",
+    sections: [
+      "8.1 Objects and methods",
+      "8.2 Classes and objects",
+      "8.3 Defining classes",
+      "8.4 Defining methods",
+      "8.5 More examples of classes",
+    ],
+    weeks: [8],
+    newHere: "Dati e operazioni che li riguardano smettono di stare in posti diversi.",
+    allowed:
+      "tutto fino alla Parte 7, più class, __init__, attributi, metodi e __str__.",
+    notYet: "incapsulamento con proprietà, attributi di classe, ereditarietà.",
+    exercises: [
+      {
+        id: "p8.consolidamento",
+        type: "consolidamento",
+        label: "Consolidamento",
+        prompt:
+          (("Modella `Misura` (valore, unità, istante) e `Sensore` (codice, unità " +
+            "attesa, elenco delle misure). Un sensore rifiuta una misura la cui unità ") +
+           ("non corrisponde alla propria. Aggiungi `__str__` che produce una riga di " +
+            "report leggibile.")),
+        constraints:
+          (("Il rifiuto è esplicito e dichiarato: decidi tu se sollevare un errore o " +
+            "restituire un esito, ma scrivi perché.")),
+        success:
+          (("Un sensore in gradi non accetta una misura in bar, e stampare un sensore " +
+            "produce una riga che potresti incollare in un rapporto.")),
+        future:
+          (("Un modello che accetta un'unità sbagliata è il modo più elegante di " +
+            "perdere una sonda spaziale.")),
+      },
+      {
+        id: "p8.industriale",
+        type: "industriale",
+        label: "Scenario industriale",
+        prompt:
+          (("Modella `OrdineDiLavoro` con quantità prevista, quantità prodotta e " +
+            "stato. Crea due ordini e dimostra con una prova che avanzare uno non ") +
+           ("tocca l'altro. Poi rifai il rapporto della Parte 4 partendo da oggetti " +
+            "invece che da liste parallele.")),
+        constraints:
+          (("Niente liste parallele nel codice nuovo. Lo stato cambia solo attraverso " +
+            "un metodo, mai scrivendo l'attributo dall'esterno.")),
+        success:
+          (("La prova di indipendenza fra i due ordini è automatica e il rapporto " +
+            "finale è identico a quello della Parte 4.")),
+        future:
+          (("L'ordine di lavoro è l'oggetto attorno a cui ruotano MES ed ERP: " +
+            "modellarlo bene è metà del lavoro di integrazione.")),
+      },
+      {
+        id: "p8.trappola",
+        type: "trappola",
+        label: "Trappola nota",
+        prompt:
+          (("Definisci `Sensore` con l'elenco delle misure come parametro di default — " +
+            "`def __init__(self, codice, misure=[])` — crea due sensori e aggiungi una ") +
+           "misura a uno solo. Spiega il risultato e correggilo."),
+        constraints: "Prima la previsione scritta, poi l'esecuzione.",
+        success:
+          (("Sai dire quando viene creata quella lista e perché è una sola per tutti " +
+            "gli oggetti; la versione corretta tiene i due sensori separati.")),
+        future:
+          (("È il classico che supera ogni prova superficiale e sbaglia solo quando " +
+            "il programma è in mano a qualcun altro.")),
+      },
+    ],
+  },
+  {
+    part: 9,
+    title: "Riferimenti, incapsulamento, attributi di classe",
+    sections: [
+      "9.1 Objects and references",
+      "9.2 Objects as attributes",
+      "9.3 Encapsulation",
+      "9.4 Scope of methods",
+      "9.5 Class attributes",
+      "9.6 More examples with classes",
+    ],
+    weeks: [9],
+    newHere:
+      (("L'oggetto smette di essere un contenitore aperto e comincia a difendere le " +
+        "proprie invarianti.")),
+    allowed:
+      (("tutto fino alla Parte 8, più oggetti come attributi, incapsulamento, " +
+        "attributi di classe e ambito dei metodi.")),
+    notYet:
+      "ereditarietà e librerie di analisi dati: arrivano dopo, fuori dal MOOC.",
+    exercises: [
+      {
+        id: "p9.consolidamento",
+        type: "consolidamento",
+        label: "Consolidamento",
+        prompt:
+          (("Rendi interni i dati di `Sensore` ed esponi solo ciò che serve davvero. " +
+            "Una misura fuori dal fondo scala non deve poter entrare nell'oggetto, e ") +
+           "chi chiede le misure riceve una copia, non l'originale."),
+        constraints:
+          (("Dimostra con una prova che modificando ciò che il sensore restituisce, il " +
+            "sensore non cambia.")),
+        success:
+          (("Non esiste un modo dall'esterno di mettere il sensore in uno stato " +
+            "impossibile senza toccarne il codice.")),
+        future:
+          (("Un modello che non può entrare in uno stato impossibile ti risparmia " +
+            "metà dei controlli sparsi nel resto del programma.")),
+      },
+      {
+        id: "p9.industriale",
+        type: "industriale",
+        label: "Scenario industriale",
+        prompt:
+          (("Componi `Linea` che contiene macchine, che contengono sensori. Calcola la " +
+            "disponibilità di linea partendo dagli oggetti e conta con un attributo ") +
+           ("di classe quante misure sono state create in tutto. Dimostra che due " +
+            "linee diverse non si scambiano dati.")),
+        constraints:
+          (("La disponibilità si calcola con una definizione scritta prima: cosa " +
+            "conta come fermo, cosa come tempo pianificato.")),
+        success:
+          (("Le due linee restano indipendenti sotto prova, e il contatore totale " +
+            "delle misure è coerente con quante ne hai create.")),
+        future:
+          (("Disponibilità è il primo dei tre fattori dell'OEE: la difficoltà non è la " +
+            "formula, è la definizione.")),
+      },
+      {
+        id: "p9.trappola",
+        type: "trappola",
+        label: "Trappola nota",
+        prompt:
+          (("Passa la stessa lista di macchine a due linee diverse, modificane una e " +
+            "osserva l'altra. Poi ridisegna l'interfaccia in modo che l'errore non sia ") +
+           "più possibile, non semplicemente documentato."),
+        constraints:
+          (("La correzione deve stare dentro la classe. Se la soluzione è 'ricordarsi " +
+            "di passare una copia', non è una soluzione.")),
+        success:
+          (("Dopo la correzione non esiste un uso ragionevole dell'interfaccia che " +
+            "produca la condivisione accidentale.")),
+        future:
+          (("Con questa parte chiudi il MOOC avendo gli strumenti per progettare un " +
+            "modello dati d'impianto. La differenza fra un modello robusto e uno ") +
+           "fragile sta tutta in questo esercizio."),
+      },
+    ],
+  },
+];
+function moocPartByNumber(n) {
+  return MOOC_PARTS.find((part) => part.part === Number(n));
+}
+function moocPartExercises(n) {
+  const part = moocPartByNumber(n);
+  return part ? part.exercises.map(clone) : [];
+}
+function moocPartForWeek(n) {
+  return MOOC_PARTS.filter((part) => part.weeks.includes(Number(n))).map(clone);
+}
+function emptyMoocExerciseState() {
+  return {
+    status: "todo",
+    evidence: "",
+    note: "",
+    completedAt: null,
+  };
+}
+function moocPartProgress(state, n) {
+  const exercises = moocPartExercises(n),
+    states = exercises.map((exercise) =>
+      Object.assign(
+        emptyMoocExerciseState(),
+        clone(((state || {}).moocPartExercises || {})[exercise.id] || {}),
+      ),
+    ),
+    fatti = states.filter((item) => item.status === "done").length,
+    tentati = states.filter(
+      (item) => item.status !== "todo" || String(item.evidence || item.note || "").trim(),
+    ).length;
+  return { totale: exercises.length, fatti, tentati };
+}
+function moocOverallProgress(state) {
+  const exercises = MOOC_PARTS.flatMap((part) => part.exercises),
+    fatti = exercises.filter(
+      (exercise) =>
+        (((state || {}).moocPartExercises || {})[exercise.id] || {}).status === "done",
+    ).length;
+  return { totale: exercises.length, fatti };
 }
 function closureSample(state, week) {
   const c = ((state || {}).chiuse || {})[String(week)];
@@ -7024,6 +7805,11 @@ function ensureExtra(id) {
   if (!S.extraExercises[id])
     S.extraExercises[id] = emptyExtraExerciseState();
   return S.extraExercises[id];
+}
+function ensureMoocExercise(id) {
+  if (!S.moocPartExercises[id])
+    S.moocPartExercises[id] = emptyMoocExerciseState();
+  return S.moocPartExercises[id];
 }
 function tracked(n, i) {
   return ensureTask(n, i).trackedMinutes;
@@ -7471,6 +8257,76 @@ placeholder="file, test, risultato o spiegazione"></label></div>\
   });
   $("#extraProgress").textContent = progress.done + "/" + progress.total + " completati";
   $("#barExtra").style.width = (progress.rate * 100).toFixed(1) + "%";
+}
+function renderMooc() {
+  const host = $("#moocParts"),
+    activeWeek = activeWeekNumber(),
+    connected = moocPartForWeek(activeWeek),
+    connectedNumbers = new Set(connected.map((part) => part.part)),
+    openParts = new Set(
+      $$("#moocParts > details[open]").map((details) => Number(details.dataset.moocPart)),
+    ),
+    overall = moocOverallProgress(S);
+  $("#moocOverall").textContent = overall.fatti + "/" + overall.totale;
+  $("#moocActiveParts").textContent = connected.length
+    ? "Settimana attiva S" + activeWeek + " · " +
+      connected.map((part) => "Parte " + part.part).join(" · ")
+    : "Settimana attiva S" + activeWeek + " · nessuna parte MOOC collegata";
+  host.innerHTML = "";
+  MOOC_PARTS.forEach((part) => {
+    const progress = moocPartProgress(S, part.part),
+      details = document.createElement("details");
+    details.className = "card";
+    details.dataset.moocPart = part.part;
+    details.open = connectedNumbers.has(part.part) || openParts.has(part.part);
+    details.innerHTML = `<summary><b>Parte ${part.part} — ${esc(part.title)}</b> \
+<span class="small muted">${part.weeks.map((week) => "S" + week).join(" · ")} · \
+${progress.fatti}/${progress.totale}</span></summary>\
+<div class="small" style="margin-top:.8rem"><b>Cosa copre</b><ul>\
+${part.sections.map((section) => `<li>${esc(section)}</li>`).join("")}</ul>\
+<p><b>Nuovo qui</b> · ${esc(part.newHere)}</p>\
+<p><b>Puoi usare</b> · ${esc(part.allowed)}</p>\
+<p><b>Non ancora</b> · ${esc(part.notYet)}</p></div>\
+<div class="extra-stack"></div>`;
+    const stack = details.querySelector(".extra-stack");
+    part.exercises.forEach((exercise) => {
+      const saved = ensureMoocExercise(exercise.id),
+        article = document.createElement("article");
+      article.className = "extra";
+      article.dataset.kind =
+        exercise.type === "industriale" ? "industrial" : exercise.type;
+      article.dataset.moocExercise = exercise.id;
+      article.innerHTML = `<div class="extra-head"><p class="extra-type">\
+${esc(exercise.label)}</p><span>${statusBadge(saved.status)}</span></div>\
+<p class="extra-prompt">${esc(exercise.prompt)}</p>\
+<div class="extra-meta"><span><b>Vincoli</b> · ${esc(exercise.constraints)}</span>\
+<span><b>Riuscito quando</b> · ${esc(exercise.success)}</span>\
+<span><b>Perché ti serve dopo</b> · ${esc(exercise.future)}</span></div>\
+<div class="extra-controls"><label><span>Stato</span><select data-mooc-status>\
+<option value="todo" ${saved.status === "todo" ? "selected" : ""}>Da fare</option>\
+<option value="doing" ${saved.status === "doing" ? "selected" : ""}>In corso</option>\
+<option value="done" ${saved.status === "done" ? "selected" : ""}>Fatto</option>\
+</select></label><label><span>Evidenza</span><textarea maxlength="5000" \
+data-mooc-evidence placeholder="file, test, risultato o spiegazione">\
+${esc(saved.evidence || saved.note || "")}</textarea></label></div>`;
+      article.querySelector("[data-mooc-status]").addEventListener("change", (event) => {
+        const item = ensureMoocExercise(exercise.id);
+        item.status = event.target.value;
+        item.completedAt = item.status === "done" ? item.completedAt || todayIso() : null;
+        salva();
+        renderMooc();
+      });
+      article.querySelector("[data-mooc-evidence]").addEventListener("change", (event) => {
+        const item = ensureMoocExercise(exercise.id);
+        item.evidence = event.target.value.trim();
+        if (item.evidence && item.status === "todo") item.status = "doing";
+        salva();
+        renderMooc();
+      });
+      stack.appendChild(article);
+    });
+    host.appendChild(details);
+  });
 }
 function adaptiveKindLabel(kind) {
   return {
@@ -8160,6 +9016,7 @@ const RENDERERS = {
   oggi: renderOggi,
   settimana: renderSettimana,
   percorso: renderPercorso,
+  mooc: renderMooc,
   corsi: renderCorsi,
   ripasso: renderRipasso,
   diario: renderDiario,

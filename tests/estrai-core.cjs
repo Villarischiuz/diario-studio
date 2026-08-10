@@ -31,7 +31,9 @@ function loadCore() {
     'EXTRA_EXERCISES', 'extraExercisesForWeek', 'emptyExtraExerciseState',
     'extraProgress', 'calculateAdaptiveProfile', 'buildAdaptiveRecommendation',
     'applyAdaptiveRecommendation', 'undoLastAdaptiveRevision',
-    'personalizedMinutes'
+    'personalizedMinutes', 'MOOC_PARTS', 'moocPartByNumber',
+    'moocPartExercises', 'moocPartForWeek', 'emptyMoocExerciseState',
+    'moocPartProgress', 'moocOverallProgress'
   ];
   vm.runInNewContext(`for (const name of ${JSON.stringify(optionalNames)}) {
     try { globalThis.__core[name] = eval(name); } catch (_) {}

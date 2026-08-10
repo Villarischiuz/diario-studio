@@ -31,8 +31,8 @@ test('ruoli ARIA dei tab sono completi e referenzialmente coerenti nel markup st
   const tabs = [...markup.matchAll(/<button\b[^>]*\brole="tab"[^>]*>/g)].map(m => m[0]);
   const panels = [...markup.matchAll(/<section\b[^>]*\brole="tabpanel"[^>]*>/g)].map(m => m[0]);
 
-  assert.equal(tabs.length, 10);
-  assert.equal(panels.length, 10);
+  assert.equal(tabs.length, 11);
+  assert.equal(panels.length, 11);
 
   const tabIds = new Set(tabs.map(tag => tag.match(/\bid="([^"]+)"/)[1]));
   for (const tag of tabs) {
@@ -45,6 +45,11 @@ test('ruoli ARIA dei tab sono completi e referenzialmente coerenti nel markup st
     assert.ok(owner, `aria-labelledby mancante in ${tag}`);
     assert.ok(tabIds.has(owner[1]), `aria-labelledby non punta a un tab: ${owner[1]}`);
   }
+});
+
+test('il markup statico contiene tab e pannello MOOC', () => {
+  assert.match(html, /<button\b[^>]*data-t="mooc"[^>]*>/);
+  assert.match(html, /<section\s+id="s-mooc"(?:\s|>)/);
 });
 
 test('stringhe incoerenti, DEF e confirm non compaiono', () => {

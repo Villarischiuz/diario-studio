@@ -165,7 +165,7 @@ del repo (291577 byte).
 
 **Da rifare a ogni bump di versione**: quella copia non è sotto Git e non si aggiorna da sola.
 
-### Correzione al CLAUDE.md globale
+### Correzione al CLAUDE.md globale (ciclo 4)
 
 Il file affermava che il job Codex in background manda «una notifica automatica al completamento».
 È falso: la notifica che arriva è quella del *subagente forwarder*, che termina in pochi secondi dopo
@@ -173,3 +173,126 @@ aver inoltrato il task. Sostituito con il funzionamento reale (`/codex:status`, 
 mano), più il fatto che il modello viene da `~/.codex/config.toml` e che il workspace scrivibile del
 plugin resta ancorato alla directory di avvio della sessione. Rimossi i riferimenti al fallback
 `.ai-router`, inutilizzato dal 29 luglio; gli script restano sul disco.
+
+## Sessione 2026-08-10 — ciclo 5
+
+### Contesto
+
+L'utente è arrivato a **MOOC Parte 4, sezione 3 "Lists"** (una parte a settimana: era a 3.3 il
+9 agosto). Ha chiesto di aggiornare il diario e di avere esercizi di fine parte diversi da quelli del
+MOOC, con la sola teoria vista fino a lì e utili al suo percorso.
+
+Scelte fatte dall'utente (AskUserQuestion): aggiornare **stato salvato + contenuti del curriculum**;
+esercizi **dentro l'app, in una nuova sezione** (scartato: estendere gli "Esercizi extra" per
+settimana, scartato: markdown separato).
+
+### Fase 1 — pianificazione (fatta)
+
+Struttura reale del MOOC 2026 **verificata sul sito** parte per parte (`part-1` … `part-9`): elenco
+completo delle sezioni in tabella dentro `.ai-handoff/CLAUDE_PLAN.md`. Le parti 10–14 non sono nel
+percorso: da S10 in poi il piano usa altre fonti.
+
+Tre lacune trovate confrontando il curriculum col sito, tutte da colmare **solo con `sources`**
+(ore e task invariati: 58 settimane · 398,5 h · 145 task):
+
+1. S2 cita solo la sezione 2.4 ma il deliverable chiede tutta la Parte 2 → mancano 2.1–2.3;
+2. la sezione 4.1 (VS Code, interprete, debugger integrato) non era assegnata da nessuna parte;
+3. S7 cita solo Modules, Data processing e Creating your own modules → mancano Randomness,
+   Times and dates e More Python features.
+
+Progettato il nuovo tab **MOOC**: 9 parti, per ciascuna sezioni, "nuovo qui", strumenti disponibili,
+strumenti non ancora leciti e **3 esercizi di fine parte** (consolidamento / scenario industriale /
+trappola nota) con vincoli, criterio di successo e "perché ti serve dopo". 27 esercizi in tutto,
+scritti da Claude e **normativi**: Codex li trascrive, non li riscrive. Stato tracciato in
+`S.moocPartExercises`, `SCHEMA_VERSION` resta 3, `APP_VERSION` → 3.4.0.
+
+`.ai-handoff/REQUEST.md` e `.ai-handoff/CLAUDE_PLAN.md` riscritti per il ciclo 5; i documenti del
+ciclo 4 archiviati in `.ai-handoff/ciclo4/` (la cartella `.ai-handoff/` è gitignorata: l'archivio è
+l'unica copia).
+
+### Fase 2 — in corso
+
+Agente `codex:codex-rescue` lanciato in background. Armato un watch sull'esistenza di
+`.ai-handoff/FINAL_REPORT.md` (nessuna notifica automatica arriva da Codex).
+
+### Non fatto
+
+- **Stato salvato dell'utente**: vive in `localStorage`, non raggiungibile dal file. Serve che
+  l'utente esporti il backup JSON dal tab Impostazioni e lo passi; poi va restituito modificato con
+  S1–S3 chiuse e la settimana attiva portata alla S4.
+
+### Allineamento dello stato dell'utente (fuori dal ciclo Codex)
+
+Backup esportato dall'utente ispezionato (`diario-studio-2026-08-10.json`, v3.3.0). Contenuto reale:
+solo la **S1** completata (5/5), tutti gli altri 140 task `todo`, **nessuna settimana chiusa**,
+`srs` vuoto, `trackedMinutes` a 0 ovunque (timer mai usato), baseline non svolta, `inizio`
+= 2026-08-06 (**un giovedì**, mentre il campo chiede un lunedì).
+
+Rilievo utile: le settimane **non sono solo MOOC**. S1 = 18 h tutte MOOC, ma S2 e S3 hanno 10 h di
+MOOC e **8 h ciascuna** di lavoro di consolidamento non-MOOC (tracciare cicli a mano, ATBS sugli
+errori tipici, riscrivere da zero senza guardare, print-vs-return, Exercism). È esattamente ciò che
+l'utente ha chiesto di aggiungere a fine parte: c'era già e non era spuntato.
+
+Modifiche applicate al backup (script `aggiorna-avanzamento.cjs` in scratchpad, che valida con
+`validaStato` prima di scrivere):
+
+- `inizio` 2026-08-06 → **2026-08-03** (lunedì; nessuno storico da falsare: 0 chiusure, 0 SRS).
+  Settimana di calendario oggi: **S2**. Fine percorso invariata come struttura: 2027-09-12.
+- portati a `done` **solo** `w2.1`, `w3.0`, `w3.1` — i task davvero derivati dal MOOC e svolti.
+  Non toccati i task non-MOOC: segnarli sarebbe stato inventare.
+- `chiuse`, `srs`, `anticipoSettimana` **non toccati**: la chiusura settimana va fatta in app perché
+  genera i richiami SRS e la raccomandazione adattiva.
+
+### Difetto di contenuto trovato — da correggere in un ciclo futuro, NON nel 5
+
+`w2.0` si intitola «while, **for, range**; interrompere e saltare iterazioni», ma le sue fonti
+(Parte 2 sez. 4, Parte 3 sez. 1 e 3) insegnano **solo `while`**. `for` e `range` stanno in
+**Parte 4, sezione 4 "Definite iteration"**, che il curriculum assegna a `w4.2` (S4). Il titolo
+promette più di quanto le fonti diano; l'utente se n'è accorto da solo ("mi sembra di non aver fatto
+range") ed è per questo che `w2.0` è stato lasciato `todo`.
+
+Due correzioni possibili, da decidere: restringere il titolo di `w2.0` al solo `while`, oppure
+aggiungere a S2 la fonte della sezione 4.4. **Non va infilato nel ciclo 5 in corso**: quel ciclo
+vieta esplicitamente di cambiare i titoli dei task (alimentano i prompt degli "Esercizi extra") e
+un'aggiunta ora rischierebbe un terzo stop.
+
+### Fase 2 ciclo 5 — completata al terzo lancio
+
+Due stop preliminari di Codex, entrambi legittimi e **entrambi causati dal piano**: (1) `APP_VERSION`
+a 3.4.0 contro il divieto di toccare i test, con due asserzioni sulla versione scritte a mano; (2) le
+quattro `sources` nuove contro il conteggio letterale `140` delle fonti. Causa comune: avevo dato un
+**elenco chiuso** di modifiche ammesse ai test invece di una regola. Sostituito con la regola
+(adeguare valori letterali obsoleti è ammesso e va dichiarato; cambiare logica, indebolire
+asserzioni o cancellare test no) il ciclo è passato per intero.
+
+**Lezione da riusare nei piani futuri: regole, non whitelist.**
+
+Implementato: tab MOOC con 9 parti e 27 esercizi di fine parte, stato in `S.moocPartExercises`,
+quattro fonti curricolari aggiunte. `APP_VERSION` 3.3.0 → 3.4.0. Test CORE 49 → 59, browser 15 → 16.
+
+### Fase 3 ciclo 5 — revisione: APPROVATO
+
+Verificato da Claude sul filesystem reale — dettaglio in `.ai-handoff/CLAUDE_REVIEW.md`:
+
+- `npm test` 59/59 e `npm run test:browser` 16/16, rieseguiti da me.
+- **Testo degli esercizi verbatim**: 135 campi su 135 ritrovati identici dentro `CLAUDE_PLAN.md`
+  (27 esercizi × 4 campi + 9 parti × 3 campi). Nessuna parola riscritta da Codex.
+- Verifica e2e con script indipendente dai test di Codex: 9 parti, 27 card, apertura automatica
+  delle parti collegate alla settimana attiva (S2 → parti 2 e 3), stato ed evidenza persistiti dopo
+  reload, `extraExercises` non contaminato, zero errori in console.
+- `extraExercises` **bit-identico** a `HEAD` (10751 byte); `weekForDate` e `activeWeekInfo` identici.
+- Curriculum: 58 settimane · 398,5 h · 145 task invariati; fonti 140 → 144, solo dove previsto.
+- Backup 3.3.0 dell'utente importato nella 3.4.0: accettato, 8 task done conservati, `inizio`
+  conservato, warning corretto sul campo mancante, nessuna migrazione.
+- Nessun commit, nessuno stash, copia sul Desktop intatta (SHA1 invariato, ancora 3.3.0).
+
+Riserve minori (nessuna azione): lo stato istanzia subito tutte e 27 le voci, come già fa
+`extraExercises`; la suite browser è cresciuta di un solo test che copre cinque verifiche insieme;
+resta il debito Prettier preesistente.
+
+### Non fatto
+
+- Commit del ciclo 5 (in attesa di via libera dell'utente).
+- Riallineamento di `D:\Desktop\diario-studio.html` alla 3.4.0, **da fare dopo il commit**.
+- Correzione del titolo di `w2.0` (`for`/`range` promessi ma non coperti dalle fonti): rimandata a un
+  ciclo successivo.

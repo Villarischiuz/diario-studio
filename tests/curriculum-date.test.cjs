@@ -15,12 +15,12 @@ test('curriculum: settimane, ore, fasi, milestone e numerazione', () => {
   assert.deepEqual(Array.from(coverage), Array.from({ length: 58 }, (_, i) => i + 1));
 });
 
-test('la codifica task conserva 145 task, tipi e 140 riferimenti fonte', () => {
+test('la codifica task conserva 145 task, tipi e 144 riferimenti fonte', () => {
   const tasks = c.CUR.flatMap(w => w.tasks.map(c.normalizeTask));
   const counts = Object.fromEntries(['study', 'practice', 'build', 'write', 'review'].map(k => [k, tasks.filter(t => t.type === k).length]));
   assert.equal(tasks.length, 145);
   assert.deepEqual(counts, { study: 44, practice: 53, build: 15, write: 15, review: 18 });
-  assert.equal(tasks.reduce((n, t) => n + t.sources.length, 0), 140);
+  assert.equal(tasks.reduce((n, t) => n + t.sources.length, 0), 144);
 });
 
 test('S2-S7 seguono la mappatura MOOC 2026 approvata', () => {

@@ -91,8 +91,8 @@ test('1. boot pulito su file://', { timeout: 20_000 }, async () => {
   const { context, page, consoleErrors, pageErrors } = await openApp();
   try {
     assert.equal(await page.locator('#brandSub').textContent(), 'Smart Industry Engineering · 58 settimane · 398.5 ore');
-    assert.equal(await page.getByRole('tab').count(), 10);
-    assert.equal(await page.locator('[role=tabpanel]').count(), 10);
+    assert.equal(await page.getByRole('tab').count(), 11);
+    assert.equal(await page.locator('[role=tabpanel]').count(), 11);
     assert.equal(await page.locator('#s-oggi').isVisible(), true);
     assert.equal(page.url(), APP_URL);
     assertNoBrowserErrors(consoleErrors, pageErrors);
@@ -242,7 +242,7 @@ test('7. import corrotto non muta lo storage; export contiene metadata', { timeo
     const chunks = [];
     for await (const chunk of stream) chunks.push(chunk);
     const payload = JSON.parse(Buffer.concat(chunks).toString('utf8'));
-    assert.equal(payload.meta.appVersion, '3.3.0');
+    assert.equal(payload.meta.appVersion, '3.4.0');
     assert.equal(payload.meta.schemaVersion, 3);
     assert.match(payload.meta.exportedAt, /^\d{4}-\d{2}-\d{2}T/);
     assertNoBrowserErrors(consoleErrors, pageErrors);
@@ -368,7 +368,7 @@ test('13. l\'evidenziazione visiva segue il tab aperto, non resta su Oggi', { ti
   const { context, page, consoleErrors, pageErrors } = await openApp();
   try {
     const nomi = await page.locator('[role=tab]').evaluateAll(tabs => tabs.map(tab => tab.dataset.t));
-    assert.equal(nomi.length, 10);
+    assert.equal(nomi.length, 11);
     for (const nome of nomi) {
       await page.locator(`#tab-${nome}`).click();
       // l'evidenziazione non deve dipendere solo da aria-selected: il CSS usa aria-current
@@ -449,6 +449,42 @@ test('15. due anticipi consecutivi restano espliciti e annullabili', { timeout: 
     await page.locator('#btnAnnullaAnticipo').click();
     assert.match(await page.locator('#wkTitolo').innerText(), /^S1/);
     assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('diarioStudioSI.v3')).anticipoSettimana), 0);
+    assertNoBrowserErrors(consoleErrors, pageErrors);
+  } finally {
+    await context.close();
+  }
+});
+
+test('16. esercizi MOOC sono completi, persistenti e separati dagli extra', { timeout: 30_000 }, async () => {
+  const { context, page, consoleErrors, pageErrors } = await openApp();
+  try {
+    await page.getByRole('tab', { name: 'MOOC', exact: true }).click();
+    assert.equal(await page.locator('#moocParts > details').count(), 9);
+    assert.equal(await page.locator('#moocParts article.extra').count(), 27);
+    const activePart = page.locator('#moocParts > details[data-mooc-part="1"]');
+    assert.equal(await activePart.evaluate(details => details.open), true);
+
+    let exercise = page.locator('[data-mooc-exercise="p1.consolidamento"]');
+    await exercise.locator('[data-mooc-status]').selectOption('done');
+    exercise = page.locator('[data-mooc-exercise="p1.consolidamento"]');
+    await exercise.locator('[data-mooc-evidence]').fill('D:/studio/fine-parte-1.py');
+    await exercise.locator('[data-mooc-evidence]').blur();
+
+    await page.reload();
+    await page.getByRole('tab', { name: 'MOOC', exact: true }).click();
+    exercise = page.locator('[data-mooc-exercise="p1.consolidamento"]');
+    assert.equal(await exercise.locator('[data-mooc-status]').inputValue(), 'done');
+    assert.equal(
+      await exercise.locator('[data-mooc-evidence]').inputValue(),
+      'D:/studio/fine-parte-1.py'
+    );
+    assert.match(await page.locator('#moocOverall').innerText(), /^1\/27$/);
+    assert.match(await activePart.locator('summary').innerText(), /1\/3/);
+
+    await page.getByRole('tab', { name: 'Settimana', exact: true }).click();
+    assert.equal(await page.locator('#extraCard').isVisible(), true);
+    assert.equal(await page.locator('#wkExtras > article').count(), 3);
+    assert.match(await page.locator('#extraCard').innerText(), /Esercizi extra/);
     assertNoBrowserErrors(consoleErrors, pageErrors);
   } finally {
     await context.close();

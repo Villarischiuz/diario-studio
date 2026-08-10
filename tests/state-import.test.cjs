@@ -57,10 +57,46 @@ test('import valido accettato; cinque corruzioni rifiutate con errore specifico'
 
 test('export contiene metadata richiesti', () => {
   const p = c.exportPayload(c.createDefaultState('2026-08-03'), '2026-08-06T12:00:00.000Z');
-  assert.equal(p.meta.appVersion, '3.3.0');
+  assert.equal(p.meta.appVersion, '3.4.0');
   assert.equal(p.meta.schemaVersion, 3);
   assert.equal(p.meta.exportedAt, '2026-08-06T12:00:00.000Z');
   assert.ok(p.state);
+});
+
+test('import v3 senza esercizi MOOC riceve default vuoto con warning', () => {
+  const input = c.createDefaultState('2026-08-03');
+  delete input.moocPartExercises;
+  const result = c.validaStato(input, '2026-08-06', '2026-08-03');
+  assert.equal(result.ok, true);
+  assert.deepEqual(Object.keys(result.state.moocPartExercises), []);
+  assert.match(result.warnings.join(' '), /Campo mancante `moocPartExercises`/);
+});
+
+test('import v3 rifiuta moocPartExercises non oggetto', () => {
+  const input = c.createDefaultState('2026-08-03');
+  input.moocPartExercises = [];
+  const result = c.validaStato(input, '2026-08-06', '2026-08-03');
+  assert.equal(result.ok, false);
+  assert.match(result.errori.join(' '), /`moocPartExercises` deve essere un oggetto/);
+});
+
+test('import v3 completa una voce MOOC parziale senza interferire con gli extra', () => {
+  const input = c.createDefaultState('2026-08-03');
+  input.moocPartExercises['p1.consolidamento'] = { evidence: 'prova-mooc' };
+  input.extraExercises['x1.fundamental'] = { status: 'done', evidence: 'prova-extra' };
+  const result = c.validaStato(input, '2026-08-06', '2026-08-03');
+  assert.equal(result.ok, true);
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(result.state.moocPartExercises['p1.consolidamento'])),
+    {
+      status: 'todo',
+      evidence: 'prova-mooc',
+      note: '',
+      completedAt: null
+    }
+  );
+  assert.equal(result.state.extraExercises['x1.fundamental'].status, 'done');
+  assert.equal(result.state.extraExercises['x1.fundamental'].evidence, 'prova-extra');
 });
 
 test('campi v3 mancanti ricevono default con warning, inclusi oggetti annidati', () => {
