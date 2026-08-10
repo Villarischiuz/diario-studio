@@ -296,3 +296,17 @@ resta il debito Prettier preesistente.
 - Riallineamento di `D:\Desktop\diario-studio.html` alla 3.4.0, **da fare dopo il commit**.
 - Correzione del titolo di `w2.0` (`for`/`range` promessi ma non coperti dalle fonti): rimandata a un
   ciclo successivo.
+
+### Ciclo 5 committato e copia sul Desktop riallineata
+
+Commit `0884826` (v3.4.0, 8 file, +1146/-12).
+
+`D:\Desktop\diario-studio.html` sostituita con la 3.4.0, previo backup in
+`backups/diario-studio.desktop.20260810-pre-v3.4.0.html`. Verificata identica byte per byte al file
+del repo (SHA1 `e9df3bb…`, 329865 byte) e provata con Playwright direttamente da
+`file:///D:/Desktop/diario-studio.html`: 11 tab, 9 parti, 27 esercizi, nessun errore in console.
+
+**Da rifare a ogni bump di versione**: quella copia non è sotto Git e non si aggiorna da sola.
+
+L'utente deve ancora importare `D:\Downloads\diario-studio-2026-08-10-aggiornato.json`, ora che la
+copia che apre è la 3.4.0.
