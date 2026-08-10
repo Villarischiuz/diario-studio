@@ -1,0 +1,35 @@
+"""Parte 1 — Primo contatto: input, variabili, aritmetica, condizioni
+TRAPPOLA NOTA
+
+Riprendi il programma sopra e provalo con i valori di confine esatti, poi
+con la virgola al posto del punto decimale, poi con uno spazio davanti al
+numero. Per ogni prova scrivi prima cosa credi che succeda, poi esegui e
+confronta.
+
+VINCOLI
+  Una prova alla volta, previsione scritta prima. Conserva le tre righe di
+  esito.
+
+RIUSCITO QUANDO
+  Sai dire quale delle tre prove interrompe il programma e in quale punto
+  esatto, e la tua previsione sbagliata è annotata insieme al motivo.
+
+PERCHE' TI SERVE DOPO
+  I dati che arrivano dal campo sono sporchi per definizione: separare
+  'valore assente', 'valore illeggibile' e 'valore fuori scala' è metà del
+  lavoro di un ingegnere dei dati d'impianto.
+
+PUOI USARE
+  print, input, conversioni int()/float()/str(), operatori aritmetici
+  compresi // e %, if/elif/else, confronti.
+
+NON ANCORA
+  cicli, funzioni, liste, file.
+
+COME VERIFICARE
+  Nessun test automatico: questo esercizio non ha una firma fissa.
+  Si verifica rileggendo il criterio di riuscita qui sopra e
+  scrivendo l'esito nella card del diario.
+"""
+
+# --- il tuo lavoro comincia qui ---

@@ -109,3 +109,115 @@ test('i test Python ricomposti sono identici ai tre file normativi', () => {
     assert.equal(exercise.test.join('\n'), expected, name);
   }
 });
+
+test('parser fonti MOOC rispetta tutti i casi particolari verificati', () => {
+  const cases = [
+    ['Parte 1, sezioni 1–4: …', 1, { parte: 1, sezioni: [1, 2, 3, 4] }],
+    ['Parte 1 — gli esercizi in fondo a ogni sezione', 1, { parte: 1, sezioni: null }],
+    ['Parte 1, sezione 5: Conditional statements', 1, { parte: 1, sezioni: [5] }],
+    ['Esercizi della sezione 5', 1, { parte: 1, sezioni: [5] }],
+    ['Parte 3, sezioni 1 e 3: …', 2, { parte: 3, sezioni: [1, 3] }],
+    ['Parte 4, sezioni 4–5: …', 4, { parte: 4, sezioni: [4, 5] }],
+    ['Parte 4, sezioni 3–6 — esercizi', 4, { parte: 4, sezioni: [3, 4, 5, 6] }],
+    ['Parte 7: Modules, Data processing e …', 7, { parte: 7, sezioni: null }],
+    ['Parte 9', 9, { parte: 9, sezioni: null }]
+  ];
+  for (const [description, week, expected] of cases) {
+    const actual = c.moocSourceRequirement({ k: 'helsinki', d: description }, week);
+    assert.deepEqual(JSON.parse(JSON.stringify(actual)), expected, description);
+  }
+});
+
+test('parser copre le 30 descrizioni reali con 29 parti esplicite e una ereditata', () => {
+  const sources = c.CUR.flatMap(week => week.tasks.flatMap(task =>
+    c.normalizeTask(task).sources
+      .filter(source => source.k === 'helsinki')
+      .map(source => ({ source, week: week.n }))
+  ));
+  const parsed = sources.map(({ source, week }) => c.moocSourceRequirement(source, week));
+  assert.equal(sources.length, 30);
+  assert.equal(sources.filter(({ source }) => /Parte\s+\d+/.test(source.d)).length, 29);
+  assert.equal(sources.filter(({ source }) => !/Parte\s+\d+/.test(source.d)).length, 1);
+  assert.equal(parsed.every(requirement => requirement && requirement.parte), true);
+  assert.equal(
+    sources.find(({ source }) => !/Parte\s+\d+/.test(source.d)).source.d,
+    'Esercizi della sezione 5'
+  );
+});
+
+test('S1-S9 contengono 41 task: 21 MOOC e 20 di consolidamento', () => {
+  const rows = c.moocPhaseTasks();
+  assert.equal(rows.length, 41);
+  assert.equal(rows.filter(row => row.requisiti.length > 0).length, 21);
+  assert.equal(rows.filter(row => row.requisiti.length === 0).length, 20);
+});
+
+test('requisitoSoddisfatto gestisce tutti i confini di parte e sezione', () => {
+  const section = { parte: 4, sezioni: [3] };
+  const whole = { parte: 4, sezioni: null };
+  assert.equal(c.requisitoSoddisfatto(section, { parte: 3, sezione: 6 }), false);
+  assert.equal(c.requisitoSoddisfatto(section, { parte: 4, sezione: 2 }), false);
+  assert.equal(c.requisitoSoddisfatto(section, { parte: 4, sezione: 3 }), true);
+  assert.equal(c.requisitoSoddisfatto(section, { parte: 4, sezione: 4 }), true);
+  assert.equal(c.requisitoSoddisfatto(whole, { parte: 4, sezione: 5 }), false);
+  assert.equal(c.requisitoSoddisfatto(whole, { parte: 4, sezione: 6 }), true);
+  assert.equal(c.requisitoSoddisfatto(whole, { parte: 5, sezione: 0 }), true);
+});
+
+test('copertura task è stabile ai tre estremi richiesti', () => {
+  const keysFor = position => c.moocPhaseTasks()
+    .filter(row => row.requisiti.length && c.taskCopertoDaMooc(row.task, row.settimana, position))
+    .map(row => row.chiave);
+  assert.deepEqual(Array.from(keysFor({ parte: 0, sezione: 0 })), []);
+  assert.deepEqual(Array.from(keysFor({ parte: 4, sezione: 3 })), [
+    'w1.1', 'w1.2', 'w1.3', 'w1.4', 'w2.0', 'w2.1', 'w3.0', 'w3.1', 'w4.0'
+  ]);
+  assert.equal(keysFor({ parte: 9, sezione: 6 }).length, 21);
+});
+
+test('URL VS Code codifica spazi e separatori per esercizio e test', () => {
+  const base = 'D:\\Desktop\\LAVORO\\futuro\\conferme';
+  const exercise = c.moocFileUrl(base, 4, 'consolidamento');
+  const testFile = c.moocFileUrl(base, 4, 'consolidamento', true);
+  assert.match(exercise, /^vscode:\/\/file\//);
+  // la lettera di unità non va codificata: "D:" e non "D%3A"
+  assert.match(exercise, /^vscode:\/\/file\/D:\//);
+  assert.match(testFile, /^vscode:\/\/file\/D:\//);
+  assert.match(exercise, /parte%204\/consolidamento\.py$/);
+  assert.doesNotMatch(exercise, /\\/);
+  assert.match(testFile, /parte%204\/test_p4_consolidamento\.py$/);
+});
+
+test('allineamento è idempotente e non tocca tempo, chiusure, SRS o anticipo', () => {
+  const state = c.createDefaultState('2026-08-10');
+  state.task['w1.1'] = c.emptyTask();
+  state.task['w1.1'].trackedMinutes = 37;
+  state.chiuse['1'] = { decision: 'parziale' };
+  state.srs.push({ id: 'immutato' });
+  state.anticipoSettimana = 2;
+  const once = c.applyMoocAlignment(state, { parte: 4, sezione: 3 }, '2026-08-10');
+  const twice = c.applyMoocAlignment(once.state, { parte: 4, sezione: 3 }, '2026-08-10');
+  assert.equal(once.chiavi.length, 9);
+  assert.deepEqual(Array.from(twice.chiavi), []);
+  assert.equal(twice.state.allineamenti.length, 1);
+  assert.equal(twice.state.task['w1.1'].trackedMinutes, 37);
+  assert.deepEqual(JSON.parse(JSON.stringify(twice.state.chiuse)), { 1: { decision: 'parziale' } });
+  assert.deepEqual(JSON.parse(JSON.stringify(twice.state.srs)), [{ id: 'immutato' }]);
+  assert.equal(twice.state.anticipoSettimana, 2);
+});
+
+test('annullamento ripristina solo task ancora derivati dalla stessa nota', () => {
+  const state = c.createDefaultState('2026-08-10');
+  const aligned = c.applyMoocAlignment(state, { parte: 4, sezione: 3 }, '2026-08-10');
+  aligned.state.task['w1.2'].note = 'Modificato a mano';
+  aligned.state.task['w1.3'].status = 'doing';
+  const undone = c.undoLastMoocAlignment(aligned.state);
+  assert.equal(undone.state.task['w1.1'].status, 'todo');
+  assert.equal(undone.state.task['w1.1'].acceptanceConfirmed, false);
+  assert.equal(undone.state.task['w1.1'].completedAt, null);
+  assert.equal(undone.state.task['w1.1'].note, '');
+  assert.equal(undone.state.task['w1.2'].status, 'done');
+  assert.equal(undone.state.task['w1.2'].note, 'Modificato a mano');
+  assert.equal(undone.state.task['w1.3'].status, 'doing');
+  assert.equal(undone.state.allineamenti.length, 0);
+});

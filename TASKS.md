@@ -354,3 +354,42 @@ dalle card per aprire l'esercizio e il test in VS Code** — schema verificato d
 anche con lo spazio nel nome cartella (`parte%204`), quindi niente rinomina.
 
 Il conteggio dei task deve **riflettere la realtà**: è la risposta esplicita dell'utente.
+
+## Sessione 2026-08-10 — ciclo 7
+
+### Fatto
+
+Il diario impara **dove sei sul MOOC**: `moocPosizione {parte, sezione}` dichiarata in un punto solo,
+da cui derivano copertura dei task, due conteggi separati, verdetto sul calendario e prossima azione.
+
+- **Parser delle fonti** scritto e verificato da Claude su tutte e 30 le descrizioni `helsinki` del
+  curriculum prima di scrivere il piano: 29 si risolvono da sole, 1 (`Esercizi della sezione 5`,
+  task `w1.4`) eredita la parte dalla settimana. La tabella è anche la fixture del test.
+- **Numeri asseriti**: S1–S9 = 41 task, **21 con fonte MOOC**, **20 senza**. A Parte 4 sezione 3 i
+  task coperti sono 9 (`w1.1 w1.2 w1.3 w1.4 w2.0 w2.1 w3.0 w3.1 w4.0`); a `{9,6}` sono 21.
+- **Due conteggi** invece di uno: `MOOC · fatti/coperti/21` e `Consolidamento · fatti/20`. È il
+  divario che l'utente voleva vedere: sul MOOC corre, sul consolidamento è fermo.
+- **Allineamento** esplicito e reversibile, che **non** tocca `trackedMinutes`, `chiuse`, `srs`,
+  `anticipoSettimana`.
+- **«Cosa faccio adesso»**: una sola azione, sei priorità in ordine, con la riga che dice perché.
+- **Link `vscode://file/...`** per aprire esercizio e test in VS Code; il download del test
+  declassato a ripiego.
+
+`APP_VERSION` 3.5.0 → 3.6.0. Test CORE 67 → 78, browser 24 → 30.
+
+### Fase 3 ciclo 7 — revisione: APPROVATO, con una correzione
+
+Difetto trovato da me e corretto sul posto: `moocFileUrl` codificava la lettera di unità come
+`D%3A`, mentre la forma documentata da VS Code — e **l'unica provata dall'utente** — ha i due punti
+letterali. Un link che sbaglia proprio il prefisso del percorso fallisce in silenzio. Corretto con un
+`replace` in coda alla costruzione e rafforzato il test, che verificava solo prefisso e spazio.
+
+Resto verificato: numeri coincidenti con quelli calcolati prima del piano; blocco «cosa faccio
+adesso» letto in tre stati successivi da un browser vero e coerente con l'ordine di priorità;
+allineamento e annullamento provati end-to-end; 27 esercizi e 3 sorgenti Python identici a `HEAD`.
+Dettaglio in `.ai-handoff/CLAUDE_REVIEW.md`.
+
+### Nota per l'utente
+
+I task allineati risultano fatti con **zero minuti tracciati**: è voluto, il tempo non si inventa.
+Finché non userà il timer, le metriche di ritmo resteranno vuote.

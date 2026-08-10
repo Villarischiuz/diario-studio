@@ -16,7 +16,16 @@ test('createDefaultState restituisce riferimenti annidati indipendenti', () => {
 });
 
 test('migrazione v2 conserva minuti, chiusure, SRS e campi sconosciuti', () => {
-  const v2 = { v: 2, inizio: '2026-08-03', prog: { 'w1.0': 120, 'w1.1': 10 }, chiuse: { 1: '2026-08-09' }, srs: [{ id: 'old', testo: 'Legacy', w: 1, f: 0, step: 0, next: '2026-08-10', st: [] }], custom: { keep: true } };
+  const v2 = {
+    v: 2,
+    inizio: '2026-08-03',
+    prog: { 'w1.0': 120, 'w1.1': 10 },
+    chiuse: { 1: '2026-08-09' },
+    srs: [
+      { id: 'old', testo: 'Legacy', w: 1, f: 0, step: 0, next: '2026-08-10', st: [] }
+    ],
+    custom: { keep: true }
+  };
   const out = c.migrateV2(v2, '2026-08-06', '2026-08-03');
   assert.equal(out.schemaVersion, 3);
   assert.equal(out.task['w1.0'].status, 'done');
@@ -57,10 +66,53 @@ test('import valido accettato; cinque corruzioni rifiutate con errore specifico'
 
 test('export contiene metadata richiesti', () => {
   const p = c.exportPayload(c.createDefaultState('2026-08-03'), '2026-08-06T12:00:00.000Z');
-  assert.equal(p.meta.appVersion, '3.5.0');
+  assert.equal(p.meta.appVersion, '3.6.0');
   assert.equal(p.meta.schemaVersion, 3);
   assert.equal(p.meta.exportedAt, '2026-08-06T12:00:00.000Z');
   assert.ok(p.state);
+});
+
+test('normalizeV3 limita la posizione MOOC alla parte e alle sezioni reali', () => {
+  const high = c.createDefaultState('2026-08-10');
+  high.moocPosizione = { parte: 99, sezione: 99 };
+  const section = c.createDefaultState('2026-08-10');
+  section.moocPosizione = { parte: 4, sezione: 99 };
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(c.normalizeV3(high, '2026-08-10').state.moocPosizione)),
+    { parte: 0, sezione: 0 }
+  );
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(c.normalizeV3(section, '2026-08-10').state.moocPosizione)),
+    { parte: 4, sezione: 0 }
+  );
+});
+
+test('import rifiuta tipi non validi per posizione e storico MOOC', () => {
+  const valid = c.createDefaultState('2026-08-10');
+  const wrongPosition = { ...valid, moocPosizione: 'Parte 4' };
+  const wrongHistory = { ...valid, allineamenti: {} };
+  const first = c.validaStato(wrongPosition, '2026-08-10', '2026-08-10');
+  const second = c.validaStato(wrongHistory, '2026-08-10', '2026-08-10');
+  assert.equal(first.ok, false);
+  assert.match(first.errori.join(' '), /`moocPosizione` deve essere un oggetto/);
+  assert.equal(second.ok, false);
+  assert.match(second.errori.join(' '), /`allineamenti` deve essere un array/);
+});
+
+test('backup 3.5.0 senza campi MOOC nuovi riceve default e warning', () => {
+  const input = c.createDefaultState('2026-08-10');
+  input.appVersion = '3.5.0';
+  delete input.moocPosizione;
+  delete input.allineamenti;
+  delete input.moocFileBase;
+  const result = c.validaStato(input, '2026-08-10', '2026-08-10');
+  assert.equal(result.ok, true);
+  assert.deepEqual(JSON.parse(JSON.stringify(result.state.moocPosizione)), { parte: 0, sezione: 0 });
+  assert.deepEqual(Array.from(result.state.allineamenti), []);
+  assert.equal(result.state.moocFileBase, 'D:\\Desktop\\LAVORO\\futuro\\conferme');
+  assert.match(result.warnings.join(' '), /moocPosizione/);
+  assert.match(result.warnings.join(' '), /allineamenti/);
+  assert.match(result.warnings.join(' '), /moocFileBase/);
 });
 
 test('import v3 senza esercizi MOOC riceve default vuoto con warning', () => {

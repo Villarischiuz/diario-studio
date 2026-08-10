@@ -35,7 +35,10 @@ function loadCore() {
     'applyAdaptiveRecommendation', 'undoLastAdaptiveRevision',
     'personalizedMinutes', 'MOOC_PARTS', 'moocPartByNumber',
     'moocPartExercises', 'moocPartForWeek', 'emptyMoocExerciseState',
-    'moocPartProgress', 'moocOverallProgress'
+    'moocPartProgress', 'moocOverallProgress', 'moocSourceRequirement',
+    'taskMoocRequirement', 'requisitoSoddisfatto', 'taskCopertoDaMooc',
+    'moocPhaseTasks', 'moocProgressStats', 'settimanaAttesaPerPosizione',
+    'applyMoocAlignment', 'undoLastMoocAlignment', 'moocFileUrl'
   ];
   vm.runInNewContext(`for (const name of ${JSON.stringify(optionalNames)}) {
     try { globalThis.__core[name] = eval(name); } catch (_) {}

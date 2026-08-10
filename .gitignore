@@ -2,3 +2,4 @@
 .Codex/
 backups/
 node_modules/
+__pycache__/

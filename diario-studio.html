@@ -324,6 +324,19 @@ legend{font-weight:600;padding:0 .3rem}
     </div>
   </div>
 
+  <div class="card" id="oggiVuoto">
+    <div class="spread"><h3>Cosa faccio adesso</h3><span class="small muted">una cosa sola</span></div>
+    <div class="row" id="oggiMoocPosition" style="margin:.65rem 0">
+      <b>Sono arrivato a:</b>
+      <label class="small">Parte <select id="oggiMoocParte" aria-label="Parte MOOC"></select></label>
+      <label class="small">Sezione <select id="oggiMoocSezione" aria-label="Sezione MOOC"></select></label>
+      <span class="small muted" id="oggiMoocPositionHint"></span>
+    </div>
+    <h4 id="prossimaTitolo">—</h4>
+    <p class="small muted" id="oggiVuotoMsg" style="margin-top:.25rem">—</p>
+    <button class="btn primary" id="oggiVuotoAz" style="margin-top:.6rem">—</button>
+  </div>
+
   <div class="card" id="cardTimer">
     <div class="timer">
       <div>
@@ -351,10 +364,6 @@ legend{font-weight:600;padding:0 .3rem}
     <div class="card">
       <div class="spread"><h3>Piano di oggi</h3><span class="small muted" id="budgetOggi">—</span></div>
       <ul class="tasks" id="pianoOggi"></ul>
-      <div id="oggiVuoto" hidden style="margin-top:.6rem">
-        <p class="small" id="oggiVuotoMsg"></p>
-        <button class="btn primary" id="oggiVuotoAz" style="margin-top:.5rem"></button>
-      </div>
       <div class="bar" style="margin-top:.8rem"><i id="barOggi" style="width:0"></i></div>
       <p class="small muted" style="margin-top:.4rem" id="oggiProg">—</p>
     </div>
@@ -494,11 +503,30 @@ legend{font-weight:600;padding:0 .3rem}
 
 <!-- ============ MOOC ============ -->
 <section id="s-mooc" role="tabpanel" aria-labelledby="tab-mooc" tabindex="0" hidden>
-  <h2 class="sec">Esercizi di fine parte</h2>
+  <h2 class="sec">Avanzamento MOOC</h2>
+  <p class="lede">Dichiara qui una sola volta dove sei arrivato: il diario traduce parti e sezioni
+    nei task del piano, senza inventare tempo né chiudere settimane.</p>
+  <div class="card">
+    <div class="row" style="margin-bottom:.7rem">
+      <b>Sono arrivato a:</b>
+      <label class="small">Parte <select id="moocParte" aria-label="Parte MOOC"></select></label>
+      <label class="small">Sezione <select id="moocSezione" aria-label="Sezione MOOC"></select></label>
+      <span class="small muted" id="moocPositionHint"></span>
+    </div>
+    <p id="moocTaskCount">—</p>
+    <p id="moocConsolidationCount">—</p>
+    <p id="moocVerdict" style="margin-top:.45rem">—</p>
+    <p class="small muted">I conteggi riguardano soltanto la fase MOOC, settimane S1–S9.</p>
+    <div class="row" style="margin-top:.7rem">
+      <button class="btn primary" id="btnAllineaMooc">—</button>
+      <button class="btn ghost" id="btnAnnullaAllineamento">Annulla l'ultimo allineamento</button>
+    </div>
+  </div>
+  <h2 class="sec" style="margin-top:1.4rem">Esercizi di fine parte</h2>
   <p class="lede">Non sono esercizi del MOOC: falli quando hai finito una parte, usando soltanto
     la teoria vista fino a quel momento.</p>
   <div class="card">
-    <div class="spread"><h3>Stato del percorso MOOC</h3><span id="moocOverall">—</span></div>
+    <div class="spread"><h3>Stato degli esercizi</h3><span id="moocOverall">—</span></div>
     <p id="moocActiveParts" class="small">—</p>
     <p class="small muted" style="margin-top:.35rem">Se sul MOOC sei più avanti del piano, apri
       direttamente la parte che hai appena finito.</p>
@@ -646,6 +674,10 @@ legend{font-weight:600;padding:0 .3rem}
       <fieldset><legend>Giorni attivi</legend><div class="row" id="cGiorni"></div></fieldset>
       <label class="f"><span>Durata blocco (minuti)</span><input type="number" id="cBlocco" min="15" max="120" step="5"></label>
       <label class="f"><span>Pausa (minuti)</span><input type="number" id="cPausa" min="3" max="30" step="1"></label>
+      <label class="f"><span>Cartella degli esercizi MOOC</span>
+        <input type="text" id="cMoocFileBase" spellcheck="false"></label>
+      <p class="small muted">Serve ai link che aprono i file già presenti in VS Code. Esempio:
+        <code id="cMoocFileExample">—</code></p>
       <button class="btn primary" id="btnSalvaCfg">Salva</button>
     </div>
     <div class="card">
@@ -5701,7 +5733,7 @@ const PRINCIPI = [
   },
 ];
 
-const APP_VERSION = "3.5.0",
+const APP_VERSION = "3.6.0",
   SCHEMA_VERSION = 3,
   PERSIST_MS = 45000,
   MAX_TASK_MINUTES = 6000,
@@ -6209,6 +6241,9 @@ function createDefaultState(inizio = "") {
     task: {},
     extraExercises: {},
     moocPartExercises: {},
+    moocPosizione: { parte: 0, sezione: 0 },
+    allineamenti: [],
+    moocFileBase: "D:\\Desktop\\LAVORO\\futuro\\conferme",
     adaptiveProfile: {
       timeMultiplier: 1,
       challengeLevel: 0,
@@ -6327,6 +6362,13 @@ function normalizeV3(raw, inizio = "") {
       x && typeof x === "object" ? x.attachment : null,
     );
   });
+  out.moocPosizione = normalizeMoocPosition(raw.moocPosizione);
+  out.allineamenti = Array.isArray(raw.allineamenti)
+    ? clone(raw.allineamenti)
+    : [];
+  out.moocFileBase = typeof raw.moocFileBase === "string"
+    ? raw.moocFileBase
+    : defaults.moocFileBase;
   out.adaptiveProfile = Object.assign(
     {},
     defaults.adaptiveProfile,
@@ -6553,6 +6595,7 @@ function validaStato(input, migrationDate = "1970-01-01", inizio = "") {
       "moocPartExercises",
       "adaptiveProfile",
       "adaptiveRecommendations",
+      "moocPosizione",
     ];
     objectFields.forEach((k) => {
       if (
@@ -6567,12 +6610,12 @@ function validaStato(input, migrationDate = "1970-01-01", inizio = "") {
       "moocPartExercises",
       errors,
     );
-    const arrayFields = ["giorni", "srs", "revisioni"];
+    const arrayFields = ["giorni", "srs", "revisioni", "allineamenti"];
     arrayFields.forEach((k) => {
       if (raw[k] !== undefined && !Array.isArray(raw[k]))
         errors.push("`" + k + "` deve essere un array.");
     });
-    ["inizio", "tema", "quando", "allora", "recupero"].forEach((k) => {
+    ["inizio", "tema", "quando", "allora", "recupero", "moocFileBase"].forEach((k) => {
       if (raw[k] !== undefined && typeof raw[k] !== "string")
         errors.push("`" + k + "` deve essere una stringa.");
     });
@@ -7941,6 +7984,176 @@ function moocOverallProgress(state) {
     ).length;
   return { totale: exercises.length, fatti };
 }
+function normalizeMoocPosition(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value))
+    return { parte: 0, sezione: 0 };
+  const parte = Number.isInteger(value.parte) &&
+      value.parte >= 1 && value.parte <= MOOC_PARTS.length
+      ? value.parte
+      : 0,
+    part = moocPartByNumber(parte),
+    sezione = part && Number.isInteger(value.sezione) &&
+      value.sezione >= 0 && value.sezione <= part.sections.length
+      ? value.sezione
+      : 0;
+  return { parte, sezione };
+}
+function moocSourceRequirement(source, settimana) {
+  if (!source || source.k !== "helsinki") return null;
+  const description = String(source.d || ""),
+    partMatch = /Parte\s+(\d+)/.exec(description),
+    inherited = moocPartForWeek(settimana)[0],
+    parte = partMatch ? Number(partMatch[1]) : inherited && inherited.part,
+    afterPart = partMatch
+      ? description.slice(partMatch.index + partMatch[0].length)
+      : description;
+  if (!parte) return null;
+  let match = /sezioni\s+(\d+)\s*[–-]\s*(\d+)/i.exec(afterPart),
+    sezioni = null;
+  if (match) {
+    const from = Number(match[1]),
+      to = Number(match[2]);
+    sezioni = [];
+    for (let n = from; n <= to; n++) sezioni.push(n);
+  } else if ((match = /sezioni\s+(\d+)\s+e\s+(\d+)/i.exec(afterPart))) {
+    sezioni = [Number(match[1]), Number(match[2])];
+  } else if ((match = /sezione\s+(\d+)/i.exec(afterPart))) {
+    sezioni = [Number(match[1])];
+  }
+  return { parte, sezioni };
+}
+function taskMoocRequirement(task, settimana) {
+  return normalizeTask(task).sources
+    .filter((source) => source.k === "helsinki")
+    .map((source) => moocSourceRequirement(source, settimana))
+    .filter(Boolean);
+}
+function requisitoSoddisfatto(requirement, position) {
+  const posizione = normalizeMoocPosition(position);
+  if (!requirement || !posizione.parte) return false;
+  if (posizione.parte > requirement.parte) return true;
+  if (posizione.parte < requirement.parte) return false;
+  if (requirement.sezioni === null) {
+    const part = moocPartByNumber(requirement.parte);
+    return !!part && posizione.sezione >= part.sections.length;
+  }
+  return posizione.sezione >= Math.max(...requirement.sezioni);
+}
+function taskCopertoDaMooc(task, settimana, position) {
+  const requisiti = taskMoocRequirement(task, settimana);
+  return requisiti.length > 0 &&
+    requisiti.every((requirement) => requisitoSoddisfatto(requirement, position));
+}
+function moocPhaseTasks() {
+  return CUR.filter((week) => week.n >= 1 && week.n <= 9).flatMap((week) =>
+    week.tasks.map((task, index) => ({
+      chiave: taskKey(week.n, index),
+      settimana: week.n,
+      task,
+      requisiti: taskMoocRequirement(task, week.n),
+    })),
+  );
+}
+function moocProgressStats(state, position) {
+  const rows = moocPhaseTasks(),
+    mooc = rows.filter((row) => row.requisiti.length),
+    consolidamento = rows.filter((row) => !row.requisiti.length),
+    taskState = (state || {}).task || {};
+  return {
+    mooc: {
+      totale: mooc.length,
+      fatti: mooc.filter((row) => (taskState[row.chiave] || {}).status === "done").length,
+      coperti: mooc.filter((row) =>
+        taskCopertoDaMooc(row.task, row.settimana, position)).length,
+    },
+    consolidamento: {
+      totale: consolidamento.length,
+      fatti: consolidamento.filter((row) =>
+        (taskState[row.chiave] || {}).status === "done").length,
+    },
+  };
+}
+function settimanaAttesaPerPosizione(position) {
+  let expected = 0;
+  for (let n = 1; n <= 9; n++) {
+    const tasks = weekByNumber(n).tasks,
+      requirements = tasks.flatMap((task) => taskMoocRequirement(task, n));
+    if (requirements.length &&
+        requirements.every((req) => requisitoSoddisfatto(req, position)))
+      expected = n;
+  }
+  return expected;
+}
+function moocAlignmentNote(position, date) {
+  return "Derivato dalla posizione MOOC dichiarata (Parte " +
+    position.parte + ", sezione " + position.sezione + ") il " + date + ".";
+}
+function applyMoocAlignment(state, position, date) {
+  const out = clone(state),
+    normalized = normalizeMoocPosition(position),
+    note = moocAlignmentNote(normalized, date),
+    chiavi = moocPhaseTasks()
+      .filter((row) => row.requisiti.length &&
+        taskCopertoDaMooc(row.task, row.settimana, normalized))
+      .filter((row) => ((out.task || {})[row.chiave] || {}).status !== "done")
+      .map((row) => row.chiave);
+  out.task = out.task || {};
+  chiavi.forEach((key) => {
+    const item = Object.assign(emptyTask(), clone(out.task[key] || {}));
+    item.status = "done";
+    item.acceptanceConfirmed = true;
+    item.completedAt = item.completedAt || date;
+    if (!String(item.note || "").trim()) item.note = note;
+    out.task[key] = item;
+  });
+  out.allineamenti = Array.isArray(out.allineamenti) ? out.allineamenti : [];
+  if (chiavi.length)
+    out.allineamenti.push({
+      at: date,
+      parte: normalized.parte,
+      sezione: normalized.sezione,
+      chiavi: chiavi.slice(),
+    });
+  return { state: out, chiavi };
+}
+function undoLastMoocAlignment(state) {
+  const out = clone(state),
+    history = Array.isArray(out.allineamenti) ? out.allineamenti : [],
+    alignment = history[history.length - 1],
+    ripristinate = [];
+  if (!alignment) return { state: out, ripristinate };
+  const note = moocAlignmentNote(alignment, alignment.at);
+  (alignment.chiavi || []).forEach((key) => {
+    const item = (out.task || {})[key];
+    if (!item || item.status !== "done" || item.note !== note) return;
+    item.status = "todo";
+    item.acceptanceConfirmed = false;
+    item.completedAt = null;
+    item.note = "";
+    ripristinate.push(key);
+  });
+  history.pop();
+  out.allineamenti = history;
+  return { state: out, ripristinate };
+}
+function moocFileUrl(base, parte, type, isTest = false) {
+  const root = String(base || "").trim().replace(/[\\/]+$/, ""),
+    fileName = isTest
+      ? "test_p" + parte + "_" + type + ".py"
+      : type + ".py",
+    path = root + "\\parte " + parte + "\\" + fileName;
+  if (!root) return "";
+  /* la lettera di unità resta "D:" e non "D%3A": è la forma documentata da
+     VS Code, e l'unica provata davvero su questa macchina */
+  return (
+    "vscode://file/" +
+    path
+      .split(/[\\/]+/)
+      .map(encodeURIComponent)
+      .join("/")
+      .replace(/^([A-Za-z])%3A(?=\/)/, "$1:")
+  );
+}
 function closureSample(state, week) {
   const c = ((state || {}).chiuse || {})[String(week)];
   if (!c || !(Number(c.actualMinutes) > 0)) return null;
@@ -8220,13 +8433,25 @@ Rimuovi</button></div><details class="attachment-preview"><summary>\
 ${esc(attachment.name)} · ${lines} righe</summary><pre>\
 ${esc(content)}</pre></details></div>`;
 }
-function moocTestMarkup(exercise) {
-  if (!exercise.signature || !Array.isArray(exercise.test)) return "";
-  const fileName = "test_" + exercise.id.replace(".", "_") + ".py";
-  return `<div class="test-download"><button type="button" class="btn" \
-data-mooc-test>Scarica il test (.py)</button><span class="small muted">\
-Salva il tuo lavoro come <code>soluzione.py</code> nella stessa cartella, poi: \
-<code>python ${esc(fileName)}</code></span></div>`;
+function moocTestMarkup(exercise, parte) {
+  const base = String(S.moocFileBase || "").trim(),
+    exerciseUrl = moocFileUrl(base, parte, exercise.type),
+    hasTest = exercise.signature && Array.isArray(exercise.test),
+    testUrl = hasTest ? moocFileUrl(base, parte, exercise.type, true) : "",
+    openExercise = exerciseUrl
+      ? `<a class="btn" href="${esc(exerciseUrl)}" \
+data-mooc-open-exercise>Apri l’esercizio</a>`
+      : "",
+    openTest = testUrl
+      ? `<a class="btn" href="${esc(testUrl)}" data-mooc-open-test>Apri il test</a>`
+      : "",
+    download = hasTest
+      ? `<a href="#" class="small muted" data-mooc-test \
+title="Se la cartella degli esercizi non c'è o l'hai spostata.">Scarica il test</a>`
+      : "";
+  if (!openExercise && !download) return "";
+  return `<div class="test-download"><div class="row">${openExercise}${openTest}</div>\
+${download}</div>`;
 }
 function hm(min) {
   const safe = Math.max(0, Number(min) || 0),
@@ -8435,6 +8660,37 @@ ${esc(f.d)}</span></div>`;
     "</div>"
   );
 }
+function formatMoocSections(sections) {
+  if (sections === null) return "parte intera";
+  const sorted = [...new Set(sections)].sort((a, b) => a - b);
+  if (sorted.length > 2 && sorted.every((n, i) => !i || n === sorted[i - 1] + 1))
+    return "sezioni " + sorted[0] + "–" + sorted[sorted.length - 1];
+  if (sorted.length === 1) return "sezione " + sorted[0];
+  return "sezioni " + sorted.slice(0, -1).join(", ") + " e " + sorted.at(-1);
+}
+function describeMoocRequirements(requirements) {
+  const byPart = new Map();
+  requirements.forEach((requirement) => {
+    if (!byPart.has(requirement.parte)) byPart.set(requirement.parte, new Set());
+    if (requirement.sezioni === null) byPart.set(requirement.parte, null);
+    else if (byPart.get(requirement.parte))
+      requirement.sezioni.forEach((section) => byPart.get(requirement.parte).add(section));
+  });
+  return [...byPart.entries()].map(([parte, sections]) =>
+    "Parte " + parte + ", " +
+      formatMoocSections(sections === null ? null : [...sections]),
+  ).join("; ");
+}
+function moocTaskContextMarkup(task, settimana) {
+  if (settimana < 1 || settimana > 9) return "";
+  const requirements = taskMoocRequirement(task, settimana);
+  if (!requirements.length)
+    return '<div class="small muted">Consolidamento · non lo trovi nel MOOC</div>';
+  const covered = requirements.every((requirement) =>
+    requisitoSoddisfatto(requirement, S.moocPosizione));
+  return `<div class="small muted">MOOC · ${esc(describeMoocRequirements(requirements))} · \
+${covered ? "coperto dalla tua posizione" : "non ancora raggiunto"}</div>`;
+}
 function selectTask(n, i) {
   if (timerSession) {
     persistSession(Date.now(), true);
@@ -8450,7 +8706,7 @@ function selectTask(n, i) {
   renderHeaderAnd("oggi");
   toast("Attività selezionata");
 }
-function taskRow(n, i, showWeek = false, withSources = true) {
+function taskRow(n, i, showWeek = false, withSources = true, withMoocContext = false) {
   const raw = weekByNumber(n).tasks[i],
     t = normalizeTask(raw),
     r = ensureTask(n, i),
@@ -8475,7 +8731,8 @@ ${r.evidence.length ? `<ul class="evidence-list">\
 ${r.evidence.map((e) => `<li>Prova \
 ${esc(e.type)}: \
 ${esc(e.value)}</li>`).join("")}</ul>` : ""}\
-${withSources ? sourcesHtml(raw) : ""}</div><div class="tact"><select data-a="status" \
+${withSources ? sourcesHtml(raw) : ""}\
+${withMoocContext ? moocTaskContextMarkup(raw, n) : ""}</div><div class="tact"><select data-a="status" \
 \
 aria-label="Stato di \
 ${esc(t.title)}">\
@@ -8591,6 +8848,139 @@ function anticipaSettimanaAttiva(tab) {
   toast("Settimana successiva impostata come attiva.");
   return true;
 }
+function moocPositionDeclared(position = S.moocPosizione) {
+  return !!(position && position.parte > 0 && position.sezione > 0);
+}
+function renderMoocPositionControl(prefix) {
+  const partSelect = $("#" + prefix + "Parte"),
+    sectionSelect = $("#" + prefix + "Sezione"),
+    hint = $("#" + prefix + "PositionHint"),
+    position = normalizeMoocPosition(S.moocPosizione),
+    part = moocPartByNumber(position.parte);
+  partSelect.innerHTML = '<option value="0">Scegli la parte</option>' +
+    MOOC_PARTS.map((item) => `<option value="${item.part}">Parte ${item.part}</option>`).join("");
+  partSelect.value = String(position.parte);
+  sectionSelect.innerHTML = '<option value="0">Scegli la sezione</option>' +
+    (part ? part.sections.map((title, index) => `<option value="${index + 1}">\
+${index + 1} · ${esc(title.replace(/^\d+\.\d+\s*/, ""))}</option>`).join("") : "");
+  sectionSelect.disabled = !part;
+  sectionSelect.value = String(position.sezione);
+  hint.textContent = moocPositionDeclared(position)
+    ? "Parte " + position.parte + ", sezione " + position.sezione
+    : "Scegli parte e sezione per dichiarare la posizione.";
+  if (partSelect.dataset.moocBound) return;
+  partSelect.dataset.moocBound = "true";
+  partSelect.addEventListener("change", () => {
+    S.moocPosizione = { parte: Number(partSelect.value), sezione: 0 };
+    salva();
+    renderHeaderAnd(activeTab);
+  });
+  sectionSelect.addEventListener("change", () => {
+    S.moocPosizione = {
+      parte: Number(partSelect.value),
+      sezione: Number(sectionSelect.value),
+    };
+    salva();
+    renderHeaderAnd(activeTab);
+  });
+}
+function pendingMoocRows(position = S.moocPosizione) {
+  return moocPhaseTasks().filter((row) =>
+    row.requisiti.length &&
+    taskCopertoDaMooc(row.task, row.settimana, position) &&
+    (S.task[row.chiave] || {}).status !== "done",
+  );
+}
+function nextStudyAction(activeWeek) {
+  const position = normalizeMoocPosition(S.moocPosizione);
+  if (!moocPositionDeclared(position))
+    return {
+      kind: "mooc",
+      title: "Dimmi dove sei arrivato sul MOOC",
+      reason: "Senza parte e sezione il diario non può distinguere ciò che hai già fatto.",
+      button: "Dichiara la posizione",
+    };
+  const pending = pendingMoocRows(position);
+  if (pending.length)
+    return {
+      kind: "align",
+      title: "Allinea l’avanzamento (" + pending.length + " task)",
+      reason: "La posizione dichiarata copre task che nel diario non risultano ancora fatti.",
+      button: "Allinea adesso",
+    };
+  const part = moocPartByNumber(position.parte),
+    exerciseStates = part && part.exercises.map((exercise) =>
+      (S.moocPartExercises[exercise.id] || {}).status || "todo"),
+    consolidationDue = part && position.sezione === part.sections.length &&
+      exerciseStates.every((status) => status === "todo");
+  if (consolidationDue)
+    return {
+      kind: "consolidation",
+      part: part.part,
+      title: "Hai finito la Parte " + part.part + ": fai il Consolidamento",
+      reason: "Hai raggiunto l’ultima sezione e i tre esercizi di fine parte sono ancora da fare.",
+      button: "Apri gli esercizi",
+    };
+  const week = weekByNumber(activeWeek),
+    firstOpen = week.tasks.findIndex((task, index) =>
+      !["done", "skipped", "replaced"].includes(ensureTask(activeWeek, index).status));
+  if (firstOpen >= 0) {
+    const task = normalizeTask(week.tasks[firstOpen]);
+    return {
+      kind: "task",
+      week: activeWeek,
+      index: firstOpen,
+      title: task.title,
+      reason: "È il primo task aperto della S" + activeWeek +
+        " · stima " + hm(estimatedMinutes(task)) + ".",
+      button: "Inizia questo task",
+    };
+  }
+  if (!S.chiuse[String(activeWeek)])
+    return {
+      kind: "close",
+      title: "Chiudi la settimana S" + activeWeek,
+      reason: "Hai completato tutte le attività della S" + activeWeek +
+        ". Chiudi la settimana per sbloccare la successiva.",
+      button: "Chiudi la settimana S" + activeWeek,
+    };
+  return {
+    kind: "next",
+    title: "Inizia la S" + Math.min(activeWeek + 1, totalCurriculumWeeks()),
+    reason: "S" + activeWeek + " è chiusa. Puoi iniziare la S" +
+      Math.min(activeWeek + 1, totalCurriculumWeeks()) + " in anticipo sul calendario.",
+    button: "Inizia la S" + Math.min(activeWeek + 1, totalCurriculumWeeks()),
+  };
+}
+function renderNextStudyAction(activeWeek) {
+  const action = nextStudyAction(activeWeek),
+    button = $("#oggiVuotoAz");
+  $("#prossimaTitolo").textContent = action.title;
+  $("#oggiVuotoMsg").textContent = action.reason;
+  button.textContent = action.button;
+  button.dataset.azione = action.kind;
+  button.dataset.week = action.week || "";
+  button.dataset.index = action.index ?? "";
+  button.dataset.part = action.part || "";
+  button.disabled = action.kind === "next" &&
+    !canAnticipateWeek(S, activeWeek, todayIso());
+}
+function performMoocAlignment() {
+  const result = applyMoocAlignment(S, S.moocPosizione, todayIso());
+  S = result.state;
+  salva();
+  renderHeaderAnd(activeTab);
+  toast(result.chiavi.length
+    ? result.chiavi.length + " task allineati alla posizione MOOC."
+    : "Nessun task da allineare.");
+}
+function performUndoMoocAlignment() {
+  const result = undoLastMoocAlignment(S);
+  S = result.state;
+  salva();
+  renderHeaderAnd(activeTab);
+  toast(result.ripristinate.length + " task riportati a Da fare.");
+}
 function renderOggi() {
   const o = todayIso(),
     advance = activeWeekInfo(S, o),
@@ -8624,50 +9014,14 @@ ${esc(S.quando)}, <b>allora</b> \
 ${esc(S.allora)}.</div>`
       : ("<span class=\"small muted\">Definisci il tuo " +
         "innesco in Impostazioni.</span>");
-  const ul = $("#pianoOggi"),
-    empty = $("#oggiVuoto"),
-    emptyMessage = $("#oggiVuotoMsg"),
-    emptyAction = $("#oggiVuotoAz");
+  renderMoocPositionControl("oggiMooc");
+  renderNextStudyAction(n);
+  const ul = $("#pianoOggi");
   ul.innerHTML = "";
   p.list.forEach((x) => ul.appendChild(taskRow(x.n, x.i, false, true)));
-  empty.hidden = !!p.list.length;
-  emptyAction.hidden = true;
-  delete emptyAction.dataset.azione;
   if (!p.list.length) {
     ul.innerHTML =
       `<li class="muted small">Nessuna attività aperta nella S${n}.</li>`;
-    const closed = !!S.chiuse[String(n)],
-      canAdvance = canAnticipateWeek(S, n, o);
-    if (!closed) {
-      emptyMessage.textContent =
-        "Hai completato tutte le attività della S" +
-        n +
-        ". Chiudi la settimana per sbloccare la successiva.";
-      emptyAction.textContent = "Chiudi la settimana S" + n;
-      emptyAction.dataset.azione = "chiudi";
-      emptyAction.hidden = false;
-    } else if (canAdvance) {
-      emptyMessage.textContent =
-        "S" +
-        n +
-        " è chiusa. Puoi iniziare la S" +
-        (n + 1) +
-        " in anticipo sul calendario.";
-      emptyAction.textContent = "Inizia la S" + (n + 1);
-      emptyAction.dataset.azione = "anticipa";
-      emptyAction.hidden = false;
-    } else if (n === totalCurriculumWeeks()) {
-      emptyMessage.textContent = "Hai chiuso l’ultima settimana del percorso.";
-    } else {
-      emptyMessage.textContent =
-        "S" +
-        n +
-        " è chiusa e la S" +
-        (n + 1) +
-        " inizia " +
-        dataLunga(addDays(S.inizio, n * 7)) +
-        ": goditi la pausa o ripassa.";
-    }
   }
   $("#budgetOggi").textContent = "budget · " + hm(p.budget);
   $("#barOggi").style.width = (pr.completionRate * 100).toFixed(1) + "%";
@@ -8812,7 +9166,30 @@ function renderMooc() {
     openParts = new Set(
       $$("#moocParts > details[open]").map((details) => Number(details.dataset.moocPart)),
     ),
-    overall = moocOverallProgress(S);
+    overall = moocOverallProgress(S),
+    position = normalizeMoocPosition(S.moocPosizione),
+    stats = moocProgressStats(S, position),
+    pending = pendingMoocRows(position),
+    expectedWeek = settimanaAttesaPerPosizione(position),
+    delta = expectedWeek - activeWeek;
+  renderMoocPositionControl("mooc");
+  $("#moocTaskCount").textContent = "MOOC · " + stats.mooc.fatti +
+    " fatti / " + stats.mooc.coperti + " coperti / " + stats.mooc.totale;
+  $("#moocConsolidationCount").textContent = "Consolidamento · " +
+    stats.consolidamento.fatti + " fatti / " + stats.consolidamento.totale;
+  $("#moocVerdict").textContent = !moocPositionDeclared(position)
+    ? "Dichiara parte e sezione per confrontarti con il calendario."
+    : delta > 0
+      ? "Sei avanti di " + delta +
+        (delta === 1 ? " settimana sul piano." : " settimane sul piano.")
+      : delta < 0
+        ? "Sei indietro di " + Math.abs(delta) +
+          (delta === -1 ? " settimana sul piano." : " settimane sul piano.")
+        : "Sei in pari con il piano.";
+  $("#btnAllineaMooc").textContent = "Allinea: segna fatti i " +
+    pending.length + " task coperti";
+  $("#btnAllineaMooc").disabled = pending.length === 0;
+  $("#btnAnnullaAllineamento").disabled = !S.allineamenti.length;
   $("#moocOverall").textContent = overall.fatti + "/" + overall.totale;
   $("#moocActiveParts").textContent = connected.length
     ? "Settimana attiva S" + activeWeek + " · " +
@@ -8857,8 +9234,8 @@ ${exercise.signature ? `<span><b>Firma attesa</b> · ${esc(exercise.signature)}<
 </select></label><label><span>Evidenza</span><textarea maxlength="5000" \
 data-mooc-evidence placeholder="file, test, risultato o spiegazione">\
 ${esc(saved.evidence || saved.note || "")}</textarea></label></div>\
-${attachmentMarkup(saved.attachment, "mooc")}\
-${moocTestMarkup(exercise)}`;
+ ${attachmentMarkup(saved.attachment, "mooc")}\
+ ${moocTestMarkup(exercise, part.part)}`;
       article.querySelector("[data-mooc-status]").addEventListener("change", (event) => {
         const item = ensureMoocExercise(exercise.id);
         item.status = event.target.value;
@@ -8881,7 +9258,8 @@ ${moocTestMarkup(exercise)}`;
       );
       const testButton = article.querySelector("[data-mooc-test]");
       if (testButton)
-        testButton.addEventListener("click", () => {
+        testButton.addEventListener("click", (event) => {
+          event.preventDefault();
           const fileName = "test_" + exercise.id.replace(".", "_") + ".py",
             blob = new Blob([exercise.test.join("\n")], { type: "text/plain" }),
             a = document.createElement("a");
@@ -8960,7 +9338,7 @@ ${cl ? "· " + statusBadge(cl.decision === "completa" ? "done" : cl.decision ===
   $("#wkObiettivo").textContent = w.ob;
   const ul = $("#wkTasks");
   ul.innerHTML = "";
-  w.tasks.forEach((t, i) => ul.appendChild(taskRow(n, i, false, true)));
+  w.tasks.forEach((t, i) => ul.appendChild(taskRow(n, i, false, true, true)));
   $("#barWk").style.width = (pr.completionRate * 100).toFixed(1) + "%";
   $("#wkOre").textContent =
     `\
@@ -9532,6 +9910,10 @@ function renderConfig() {
   $("#cQuando").value = S.quando;
   $("#cAllora").value = S.allora;
   $("#cRecupero").value = S.recupero;
+  $("#cMoocFileBase").value = S.moocFileBase;
+  $("#cMoocFileExample").textContent = S.moocFileBase
+    ? moocFileUrl(S.moocFileBase, 4, "consolidamento")
+    : "nessun link Apri finché la cartella è vuota";
   $("#cOreModi").innerHTML = Object.entries(MODI)
     .map(
       ([k, m]) =>
@@ -9873,6 +10255,11 @@ $("#btnSalvaDiario").addEventListener("click", () => {
   toast("Giornata salvata");
 });
 $("#btnVaiRipasso").addEventListener("click", () => vaiA("ripasso"));
+$("#btnAllineaMooc").addEventListener("click", performMoocAlignment);
+$("#btnAnnullaAllineamento").addEventListener(
+  "click",
+  performUndoMoocAlignment,
+);
 $("#wkPrev").addEventListener("click", () => {
   S.wkView = Math.max(1, S.wkView - 1);
   salva();
@@ -9893,11 +10280,33 @@ $("#btnAnticipaWk").addEventListener("click", () =>
 );
 $("#oggiVuotoAz").addEventListener("click", (e) => {
   const action = e.currentTarget.dataset.azione;
-  if (action === "anticipa") {
+  if (action === "mooc") {
+    vaiA("mooc");
+    return;
+  }
+  if (action === "align") {
+    performMoocAlignment();
+    return;
+  }
+  if (action === "consolidation") {
+    const part = Number(e.currentTarget.dataset.part);
+    vaiA("mooc");
+    const details = $(`#moocParts > details[data-mooc-part="${part}"]`);
+    if (details) details.open = true;
+    return;
+  }
+  if (action === "task") {
+    selectTask(
+      Number(e.currentTarget.dataset.week),
+      Number(e.currentTarget.dataset.index),
+    );
+    return;
+  }
+  if (action === "next") {
     anticipaSettimanaAttiva("oggi");
     return;
   }
-  if (action === "chiudi") {
+  if (action === "close") {
     S.wkView = activeWeekNumber();
     salva();
     vaiA("settimana");
@@ -10052,6 +10461,7 @@ $("#btnSalvaCfg").addEventListener("click", () => {
   if ($("#cInizio").value) S.inizio = $("#cInizio").value;
   S.blocco = Math.min(120, Math.max(15, +$("#cBlocco").value || 50));
   S.pausa = Math.min(30, Math.max(3, +$("#cPausa").value || 10));
+  S.moocFileBase = $("#cMoocFileBase").value.trim();
   salva();
   drawTimer();
   renderHeaderAnd("config");

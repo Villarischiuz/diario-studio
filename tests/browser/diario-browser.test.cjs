@@ -87,6 +87,22 @@ async function completeWeekTasks(page, week) {
   await page.reload();
 }
 
+async function setMoocPosition(page, parte, sezione) {
+  await page.evaluate(({ part, section }) => {
+    const key = 'diarioStudioSI.v3';
+    const state = JSON.parse(localStorage.getItem(key));
+    state.moocPosizione = { parte: part, sezione: section };
+    localStorage.setItem(key, JSON.stringify(state));
+  }, { part: parte, section: sezione });
+  await page.reload();
+}
+
+async function declareMoocViaUi(page, parte, sezione) {
+  await page.getByRole('tab', { name: 'MOOC', exact: true }).click();
+  await page.locator('#moocParte').selectOption(String(parte));
+  await page.locator('#moocSezione').selectOption(String(sezione));
+}
+
 async function openMoocExercise(page, id) {
   await page.getByRole('tab', { name: 'MOOC', exact: true }).click();
   const article = page.locator(`[data-mooc-exercise="${id}"]`);
@@ -252,7 +268,7 @@ test('7. import corrotto non muta lo storage; export contiene metadata', { timeo
     const chunks = [];
     for await (const chunk of stream) chunks.push(chunk);
     const payload = JSON.parse(Buffer.concat(chunks).toString('utf8'));
-    assert.equal(payload.meta.appVersion, '3.5.0');
+    assert.equal(payload.meta.appVersion, '3.6.0');
     assert.equal(payload.meta.schemaVersion, 3);
     assert.match(payload.meta.exportedAt, /^\d{4}-\d{2}-\d{2}T/);
     assertNoBrowserErrors(consoleErrors, pageErrors);
@@ -406,6 +422,7 @@ test('13. l\'evidenziazione visiva segue il tab aperto, non resta su Oggi', { ti
 test('14. Oggi offre la chiusura e poi l’avvio della settimana successiva', { timeout: 30_000 }, async () => {
   const { context, page, consoleErrors, pageErrors } = await openApp();
   try {
+    await setMoocPosition(page, 1, 1);
     await completeWeekTasks(page, 1);
     assert.match(await page.locator('#pianoOggi').innerText(), /Nessuna attività aperta nella S1/);
     assert.match(await page.locator('#oggiVuotoMsg').innerText(), /completato tutte le attività della S1/);
@@ -428,7 +445,7 @@ test('14. Oggi offre la chiusura e poi l’avvio della settimana successiva', { 
     await page.locator('#oggiVuotoAz').click();
     assert.match(await page.locator('#oggiSott').innerText(), /Settimana 2 di 58/);
     assert.match(await page.locator('#oggiAnticipo').innerText(), /In anticipo di \d+ giorn/i);
-    assert.equal(await page.locator('#oggiVuoto').isHidden(), true);
+    assert.equal(await page.locator('#oggiVuoto').isHidden(), false);
     assert.ok(await page.locator('#pianoOggi > li').count() > 0);
     assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('diarioStudioSI.v3')).anticipoSettimana), 2);
     assertNoBrowserErrors(consoleErrors, pageErrors);
@@ -440,6 +457,7 @@ test('14. Oggi offre la chiusura e poi l’avvio della settimana successiva', { 
 test('15. due anticipi consecutivi restano espliciti e annullabili', { timeout: 30_000 }, async () => {
   const { context, page, consoleErrors, pageErrors } = await openApp();
   try {
+    await setMoocPosition(page, 1, 1);
     await closeCurrentWeekAsPartial(page);
     await page.locator('#btnAnticipaWk').click();
     await completeWeekTasks(page, 2);
@@ -695,6 +713,134 @@ test('24. guardia 4 MB conserva allegato precedente e stato persistito', { timeo
     );
     assert.equal(await page.evaluate(() => localStorage.getItem('diarioStudioSI.v3')), before);
     assert.equal(await exercise.locator('[data-mooc-remove]').count(), 0);
+    assertNoBrowserErrors(consoleErrors, pageErrors);
+  } finally {
+    await context.close();
+  }
+});
+
+test('25. Parte 4 sezione 3 aggiorna conteggi e verdetto', { timeout: 30_000 }, async () => {
+  const { context, page, consoleErrors, pageErrors } = await openApp();
+  try {
+    await declareMoocViaUi(page, 4, 3);
+    assert.equal(await page.locator('#moocTaskCount').innerText(), 'MOOC · 0 fatti / 9 coperti / 21');
+    assert.equal(
+      await page.locator('#moocConsolidationCount').innerText(),
+      'Consolidamento · 0 fatti / 20'
+    );
+    assert.equal(await page.locator('#moocVerdict').innerText(), 'Sei avanti di 2 settimane sul piano.');
+    assertNoBrowserErrors(consoleErrors, pageErrors);
+  } finally {
+    await context.close();
+  }
+});
+
+test('26. allineamento persiste senza toccare chiusure e SRS', { timeout: 30_000 }, async () => {
+  const { context, page, consoleErrors, pageErrors } = await openApp();
+  try {
+    await declareMoocViaUi(page, 4, 3);
+    await page.evaluate(() => {
+      S.chiuse['8'] = { decision: 'parziale' };
+      const recall = normalizeRecall({ id: 'sentinella', q: 'Verifica sentinella' }, weekByNumber(1), 0);
+      recall.next = '2099-01-01';
+      S.srs.push(recall);
+      salva();
+    });
+    await page.locator('#btnAllineaMooc').click();
+    await page.reload();
+    const stored = await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem('diarioStudioSI.v3'));
+      return {
+        done: Object.entries(state.task)
+          .filter(([, item]) => item.status === 'done')
+          .map(([key]) => key)
+          .sort(),
+        tracked: Object.values(state.task).map(item => item.trackedMinutes),
+        closures: state.chiuse,
+        srs: state.srs,
+        history: state.allineamenti
+      };
+    });
+    assert.deepEqual(stored.done, [
+      'w1.1', 'w1.2', 'w1.3', 'w1.4', 'w2.0', 'w2.1', 'w3.0', 'w3.1', 'w4.0'
+    ]);
+    assert.equal(stored.tracked.every(minutes => minutes === 0), true);
+    assert.deepEqual(stored.closures, { 8: { decision: 'parziale' } });
+    assert.equal(stored.srs.length, 1);
+    assert.equal(stored.srs[0].id, 'sentinella');
+    assert.equal(stored.history.length, 1);
+    assertNoBrowserErrors(consoleErrors, pageErrors);
+  } finally {
+    await context.close();
+  }
+});
+
+test('27. annullamento ripristina esattamente i task derivati', { timeout: 30_000 }, async () => {
+  const { context, page, consoleErrors, pageErrors } = await openApp();
+  try {
+    await declareMoocViaUi(page, 4, 3);
+    await page.locator('#btnAllineaMooc').click();
+    await page.locator('#btnAnnullaAllineamento').click();
+    const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('diarioStudioSI.v3')));
+    const alignedKeys = [
+      'w1.1', 'w1.2', 'w1.3', 'w1.4', 'w2.0', 'w2.1', 'w3.0', 'w3.1', 'w4.0'
+    ];
+    assert.equal(alignedKeys.every(key => stored.task[key].status === 'todo'), true);
+    assert.equal(alignedKeys.every(key => stored.task[key].acceptanceConfirmed === false), true);
+    assert.equal(stored.allineamenti.length, 0);
+    assertNoBrowserErrors(consoleErrors, pageErrors);
+  } finally {
+    await context.close();
+  }
+});
+
+test('28. Cosa faccio adesso rispetta le prime quattro priorità', { timeout: 30_000 }, async () => {
+  const { context, page, consoleErrors, pageErrors } = await openApp();
+  try {
+    assert.equal(await page.locator('#prossimaTitolo').innerText(), 'Dimmi dove sei arrivato sul MOOC');
+    await declareMoocViaUi(page, 4, 3);
+    await page.getByRole('tab', { name: 'Oggi', exact: true }).click();
+    assert.equal(await page.locator('#prossimaTitolo').innerText(), 'Allinea l’avanzamento (9 task)');
+    await page.locator('#oggiVuotoAz').click();
+    assert.match(await page.locator('#prossimaTitolo').innerText(), /^Installare Python e VS Code/);
+    await page.locator('#oggiMoocSezione').selectOption('6');
+    assert.match(await page.locator('#prossimaTitolo').innerText(), /^Allinea l’avanzamento/);
+    await page.locator('#oggiVuotoAz').click();
+    assert.equal(
+      await page.locator('#prossimaTitolo').innerText(),
+      'Hai finito la Parte 4: fai il Consolidamento'
+    );
+    assertNoBrowserErrors(consoleErrors, pageErrors);
+  } finally {
+    await context.close();
+  }
+});
+
+test('29. Apri esercizio espone href VS Code codificato senza click', { timeout: 30_000 }, async () => {
+  const { context, page, consoleErrors, pageErrors } = await openApp();
+  try {
+    const exercise = await openMoocExercise(page, 'p4.consolidamento');
+    const href = await exercise.getByRole('link', { name: 'Apri l’esercizio', exact: true })
+      .getAttribute('href');
+    assert.match(href, /^vscode:\/\/file\//);
+    assert.match(href, /parte%204\/consolidamento\.py$/);
+    assert.equal(href.includes(' '), false);
+    assertNoBrowserErrors(consoleErrors, pageErrors);
+  } finally {
+    await context.close();
+  }
+});
+
+test('30. base file vuota nasconde i link Apri', { timeout: 30_000 }, async () => {
+  const { context, page, consoleErrors, pageErrors } = await openApp();
+  try {
+    await page.getByRole('tab', { name: 'Impostazioni', exact: true }).click();
+    await page.locator('#cMoocFileBase').fill('');
+    await page.locator('#btnSalvaCfg').click();
+    await page.getByRole('tab', { name: 'MOOC', exact: true }).click();
+    assert.equal(await page.locator('[data-mooc-open-exercise]').count(), 0);
+    assert.equal(await page.locator('[data-mooc-open-test]').count(), 0);
+    assert.equal(await page.locator('[data-mooc-test]').count(), 3);
     assertNoBrowserErrors(consoleErrors, pageErrors);
   } finally {
     await context.close();
