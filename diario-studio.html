@@ -208,6 +208,12 @@ li.done .fonti{opacity:.45}
 .extra-meta{display:grid;gap:.3rem;margin:.55rem 0;font-size:.76rem;color:var(--fg2)}
 .extra-controls{display:grid;grid-template-columns:minmax(8rem,.7fr) minmax(12rem,1.3fr);gap:.5rem;align-items:end}
 .extra-controls label span{display:block;font-size:.68rem;text-transform:uppercase;letter-spacing:.05em;color:var(--fg3);margin-bottom:.15rem}
+.attachment-row{display:flex;gap:.55rem;align-items:center;flex-wrap:wrap;margin-top:.55rem;font-size:.76rem;color:var(--fg2)}
+.attachment-row label span{display:block;font-size:.68rem;text-transform:uppercase;letter-spacing:.05em;color:var(--fg3);margin-bottom:.15rem}
+.attachment-meta{display:flex;gap:.45rem;align-items:center;flex-wrap:wrap}
+.attachment-preview{width:100%;margin-top:0!important}
+.attachment-preview pre{max-height:18rem;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;padding:.6rem;background:var(--bg);border-radius:var(--r)}
+.test-download{display:grid;gap:.35rem;margin-top:.55rem}
 .extra details{margin-top:.55rem;font-size:.78rem;color:var(--fg2)}
 .extra details summary{cursor:pointer;color:var(--acc2);font-weight:600}
 .adaptive-card{position:relative;overflow:hidden}
@@ -5695,10 +5701,12 @@ const PRINCIPI = [
   },
 ];
 
-const APP_VERSION = "3.4.0",
+const APP_VERSION = "3.5.0",
   SCHEMA_VERSION = 3,
   PERSIST_MS = 45000,
-  MAX_TASK_MINUTES = 6000;
+  MAX_TASK_MINUTES = 6000,
+  MAX_ATTACHMENT_CHARS = 65536,
+  MAX_SERIALIZED_STATE_BYTES = 4 * 1024 * 1024;
 const TASK_TYPE_MAP = {
   S: "study",
   P: "practice",
@@ -6237,6 +6245,16 @@ function estimateForKey(k) {
   const w = weekByNumber(+m[1]);
   return w && w.tasks[+m[2]] ? estimatedMinutes(w.tasks[+m[2]]) : 0;
 }
+function normalizeAttachment(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const size = Number(value.size);
+  return {
+    name: String(value.name ?? ""),
+    size: Number.isFinite(size) && size >= 0 ? size : 0,
+    at: String(value.at ?? ""),
+    content: String(value.content ?? "").slice(0, MAX_ATTACHMENT_CHARS),
+  };
+}
 function normalizeV3(raw, inizio = "") {
   const defaults = createDefaultState(inizio),
     out = clone(defaults),
@@ -6283,16 +6301,30 @@ function normalizeV3(raw, inizio = "") {
   );
   out.extraExercises = {};
   Object.entries(raw.extraExercises || {}).forEach(([k, x]) => {
+    if (x && typeof x === "object" && x.attachment === undefined)
+      warnings.push(
+        "Campo mancante `extraExercises." + k + ".attachment`: usato null.",
+      );
     out.extraExercises[k] = Object.assign(
       emptyExtraExerciseState(),
       clone(x),
     );
+    out.extraExercises[k].attachment = normalizeAttachment(
+      x && typeof x === "object" ? x.attachment : null,
+    );
   });
   out.moocPartExercises = {};
   Object.entries(raw.moocPartExercises || {}).forEach(([k, x]) => {
+    if (x && typeof x === "object" && x.attachment === undefined)
+      warnings.push(
+        "Campo mancante `moocPartExercises." + k + ".attachment`: usato null.",
+      );
     out.moocPartExercises[k] = Object.assign(
       emptyMoocExerciseState(),
       clone(x),
+    );
+    out.moocPartExercises[k].attachment = normalizeAttachment(
+      x && typeof x === "object" ? x.attachment : null,
     );
   });
   out.adaptiveProfile = Object.assign(
@@ -6393,7 +6425,11 @@ function migrateV2(raw, migrationDate, inizio = "") {
   return out;
 }
 function inspectLimits(x, path, errors, seen) {
-  if (typeof x === "string" && x.length > 5000)
+  if (
+    typeof x === "string" &&
+    x.length > 5000 &&
+    !path.endsWith(".attachment.content")
+  )
     errors.push("`" + path + "` supera il limite di 5000 caratteri.");
   if (Array.isArray(x)) {
     if (x.length > 5000)
@@ -6408,6 +6444,25 @@ function inspectLimits(x, path, errors, seen) {
       inspectLimits(v, path ? path + "." + k : k, errors, seen),
     );
   }
+}
+function validateExerciseAttachments(map, path, errors) {
+  if (!map || typeof map !== "object" || Array.isArray(map)) return;
+  Object.entries(map).forEach(([id, item]) => {
+    if (!item || typeof item !== "object" || Array.isArray(item)) return;
+    const attachment = item.attachment;
+    if (attachment === undefined || attachment === null) return;
+    if (typeof attachment !== "object" || Array.isArray(attachment)) {
+      errors.push("`" + path + "." + id + ".attachment` deve essere null o un oggetto.");
+      return;
+    }
+    if (
+      attachment.content !== undefined &&
+      typeof attachment.content !== "string"
+    )
+      errors.push(
+        "`" + path + "." + id + ".attachment.content` deve essere una stringa.",
+      );
+  });
 }
 function validateTaskMap(task, errors, warnings) {
   if (task === undefined) {
@@ -6506,6 +6561,12 @@ function validaStato(input, migrationDate = "1970-01-01", inizio = "") {
       )
         errors.push("`" + k + "` deve essere un oggetto.");
     });
+    validateExerciseAttachments(raw.extraExercises, "extraExercises", errors);
+    validateExerciseAttachments(
+      raw.moocPartExercises,
+      "moocPartExercises",
+      errors,
+    );
     const arrayFields = ["giorni", "srs", "revisioni"];
     arrayFields.forEach((k) => {
       if (raw[k] !== undefined && !Array.isArray(raw[k]))
@@ -6742,6 +6803,7 @@ function emptyExtraExerciseState() {
     evidence: "",
     note: "",
     completedAt: null,
+    attachment: null,
   };
 }
 function extraProgress(state, n) {
@@ -6948,6 +7010,127 @@ const MOOC_PARTS = [
         future:
           (("Separare calcolo e output è la condizione perché qualcosa sia " +
             "verificabile: senza, non potrai testare nulla di ciò che scriverai.")),
+        signature:
+          "celsius_a_kelvin(c) -> float · classifica_temperatura(t) -> str · " +
+          "formatta_riga(...) -> str",
+        test: [
+          "\"\"\"Test del Consolidamento della Parte 3.",
+          "",
+          "Uso:",
+          "    python test_p3_consolidamento.py                 # cerca soluzione.py",
+          "    python test_p3_consolidamento.py mio_file.py",
+          "",
+          "Contratto verificato:",
+          "    celsius_a_kelvin(c)        -> float",
+          "    classifica_temperatura(t)  -> str",
+          "    formatta_riga(...)         -> str",
+          "",
+          "Il cuore dell'esercizio e' che nessuna delle tre funzioni stampi: il test",
+          "legge il sorgente di ciascuna e cerca print li' dentro.",
+          "Le soglie di classificazione le hai scelte tu: il test non le impone, verifica",
+          "che la classificazione sia coerente e ti mostra cosa decide sui confini.",
+          "\"\"\"",
+          "",
+          "im" + "port importlib.util",
+          "im" + "port inspect",
+          "im" + "port math",
+          "im" + "port pathlib",
+          "im" + "port sys",
+          "",
+          "esiti = []",
+          "",
+          "",
+          "def prova(nome, ok, dettaglio=\"\"):",
+          "    esiti.append(bool(ok))",
+          "    riga = (\"OK   \" if ok else \"FAIL \") + nome",
+          "    if not ok and dettaglio:",
+          "        riga += \"   -> \" + dettaglio",
+          "    print(riga)",
+          "",
+          "",
+          "def quasi(valore, atteso):",
+          "    if not isinstance(valore, (int, float)) or isinstance(valore, bool):",
+          "        return False",
+          "    return math.isclose(valore, atteso, rel_tol=1e-9, abs_tol=1e-6)",
+          "",
+          "",
+          "def carica(nome):",
+          "    percorso = pathlib.Path(nome)",
+          "    if not percorso.exists():",
+          "        print(\"File non trovato: \" + str(percorso))",
+          "        print(\"Salva il tuo lavoro come soluzione.py, oppure passa il nome del file.\")",
+          "        sys.exit(2)",
+          "    spec = importlib.util.spec_from_file_location(\"soluzione\", percorso)",
+          "    modulo = importlib.util.module_from_spec(spec)",
+          "    spec.loader.exec_module(modulo)",
+          "    return modulo",
+          "",
+          "",
+          "def stampa_dentro(funzione):",
+          "    try:",
+          "        return \"print(\" in inspect.getsource(funzione)",
+          "    except OSError:",
+          "        return False",
+          "",
+          "",
+          "def main():",
+          "    nome = sys.argv[1] if len(sys.argv) > 1 else \"soluzione.py\"",
+          "    modulo = carica(nome)",
+          "",
+          "    richieste = (\"celsius_a_kelvin\", \"classifica_temperatura\", \"formatta_riga\")",
+          "    for funzione in richieste:",
+          "        prova(\"esiste \" + funzione, hasattr(modulo, funzione))",
+          "    if not all(hasattr(modulo, f) for f in richieste):",
+          "        print(\"\\nMancano delle funzioni: il resto del test non puo' girare.\")",
+          "        sys.exit(1)",
+          "",
+          "    prova(\"celsius_a_kelvin(0) vale 273.15\",",
+          "          quasi(modulo.celsius_a_kelvin(0), 273.15),",
+          "          repr(modulo.celsius_a_kelvin(0)))",
+          "    prova(\"celsius_a_kelvin(-273.15) vale 0\",",
+          "          quasi(modulo.celsius_a_kelvin(-273.15), 0.0),",
+          "          repr(modulo.celsius_a_kelvin(-273.15)))",
+          "    prova(\"celsius_a_kelvin(100) vale 373.15\",",
+          "          quasi(modulo.celsius_a_kelvin(100), 373.15),",
+          "          repr(modulo.celsius_a_kelvin(100)))",
+          "",
+          "    for funzione in richieste:",
+          "        prova(\"dentro \" + funzione + \" non c'e' print\",",
+          "              not stampa_dentro(getattr(modulo, funzione)),",
+          "              \"il calcolo deve restituire, non stampare\")",
+          "",
+          "    basso = modulo.classifica_temperatura(20.0)",
+          "    alto = modulo.classifica_temperatura(120.0)",
+          "    prova(\"classifica_temperatura restituisce una stringa\",",
+          "          isinstance(basso, str), repr(basso))",
+          "    prova(\"una temperatura normale e una altissima non danno la stessa classe\",",
+          "          basso != alto, repr(basso) + \" vs \" + repr(alto))",
+          "    prova(\"la classificazione e' deterministica\",",
+          "          modulo.classifica_temperatura(20.0) == basso)",
+          "    prova(\"due temperature altissime danno la stessa classe\",",
+          "          modulo.classifica_temperatura(120.0)",
+          "          == modulo.classifica_temperatura(200.0))",
+          "",
+          "    risultato = modulo.classifica_temperatura(76.0)",
+          "    prova(\"anche a 76 gradi la classe e' una stringa non vuota\",",
+          "          isinstance(risultato, str) and risultato.strip() != \"\",",
+          "          repr(risultato))",
+          "",
+          "    print(\"\\n--- confini: il test mostra, non giudica ---\")",
+          "    for valore in (74.9, 75.0, 75.1, 84.9, 85.0, 85.1):",
+          "        print(\"  classifica_temperatura(\" + str(valore) + \") -> \"",
+          "              + repr(modulo.classifica_temperatura(valore)))",
+          "    print(\"  Le soglie le hai scelte tu. Corrispondono a quello che avevi\")",
+          "    print(\"  dichiarato? I valori uguali al limite finiscono dove volevi?\")",
+          "",
+          "    print(\"\")",
+          "    print(str(sum(esiti)) + \"/\" + str(len(esiti)) + \" controlli superati\")",
+          "    sys.exit(0 if all(esiti) else 1)",
+          "",
+          "",
+          "main()",
+          "",
+        ],
       },
       {
         id: "p3.industriale",
@@ -6967,6 +7150,135 @@ const MOOC_PARTS = [
         future:
           (("Prima o poi leggerai un protocollo di macchina che nessuna libreria " +
             "conosce: quel giorno questa è l'unica tecnica che hai.")),
+        signature:
+          "leggi_codice(codice) -> (macchina, grandezza, valore) oppure sentinella",
+        test: [
+          "\"\"\"Test dello Scenario industriale della Parte 3.",
+          "",
+          "Uso:",
+          "    python test_p3_industriale.py                 # cerca soluzione.py",
+          "    python test_p3_industriale.py mio_file.py",
+          "",
+          "Contratto verificato:",
+          "    leggi_codice(\"M03;T;78.4\") -> (\"M03\", \"T\", 78.4)",
+          "    leggi_codice(codice malformato) -> una sentinella, cioe' qualunque cosa",
+          "                                       che NON sia una tupla di tre elementi",
+          "",
+          "L'esercizio ti lascia scegliere la sentinella: il test non impone quale sia,",
+          "verifica solo che sia distinguibile da un risultato valido e che sia sempre",
+          "la stessa. E controlla che tu non abbia usato split, che e' il punto.",
+          "\"\"\"",
+          "",
+          "im" + "port importlib.util",
+          "im" + "port inspect",
+          "im" + "port math",
+          "im" + "port pathlib",
+          "im" + "port sys",
+          "",
+          "esiti = []",
+          "",
+          "",
+          "def prova(nome, ok, dettaglio=\"\"):",
+          "    esiti.append(bool(ok))",
+          "    riga = (\"OK   \" if ok else \"FAIL \") + nome",
+          "    if not ok and dettaglio:",
+          "        riga += \"   -> \" + dettaglio",
+          "    print(riga)",
+          "",
+          "",
+          "def valida(risultato):",
+          "    if not isinstance(risultato, tuple) or len(risultato) != 3:",
+          "        return False",
+          "    macchina, grandezza, valore = risultato",
+          "    if not isinstance(macchina, str) or not isinstance(grandezza, str):",
+          "        return False",
+          "    return isinstance(valore, (int, float)) and not isinstance(valore, bool)",
+          "",
+          "",
+          "def carica(nome):",
+          "    percorso = pathlib.Path(nome)",
+          "    if not percorso.exists():",
+          "        print(\"File non trovato: \" + str(percorso))",
+          "        print(\"Salva il tuo lavoro come soluzione.py, oppure passa il nome del file.\")",
+          "        sys.exit(2)",
+          "    spec = importlib.util.spec_from_file_location(\"soluzione\", percorso)",
+          "    modulo = importlib.util.module_from_spec(spec)",
+          "    spec.loader.exec_module(modulo)",
+          "    return modulo, percorso.read_text(encoding=\"utf-8\")",
+          "",
+          "",
+          "def main():",
+          "    nome = sys.argv[1] if len(sys.argv) > 1 else \"soluzione.py\"",
+          "    modulo, sorgente = carica(nome)",
+          "",
+          "    prova(\"esiste leggi_codice\", hasattr(modulo, \"leggi_codice\"))",
+          "    if not hasattr(modulo, \"leggi_codice\"):",
+          "        print(\"\\nManca leggi_codice: il resto del test non puo' girare.\")",
+          "        sys.exit(1)",
+          "    leggi = modulo.leggi_codice",
+          "",
+          "    risultato = leggi(\"M03;T;78.4\")",
+          "    prova(\"M03;T;78.4 produce una tupla di tre elementi ben formata\",",
+          "          valida(risultato), repr(risultato))",
+          "    if valida(risultato):",
+          "        prova(\"la macchina e' M03\", risultato[0] == \"M03\", repr(risultato[0]))",
+          "        prova(\"la grandezza e' T\", risultato[1] == \"T\", repr(risultato[1]))",
+          "        prova(\"il valore e' 78.4\",",
+          "              math.isclose(risultato[2], 78.4, abs_tol=1e-9),",
+          "              repr(risultato[2]))",
+          "",
+          "    lungo = leggi(\"M12;P;100.25\")",
+          "    prova(\"funziona con un valore di lunghezza diversa\", valida(lungo)",
+          "          and lungo[0] == \"M12\" and math.isclose(lungo[2], 100.25, abs_tol=1e-9),",
+          "          repr(lungo))",
+          "",
+          "    intero = leggi(\"M01;T;80\")",
+          "    prova(\"funziona con un valore senza decimali\", valida(intero)",
+          "          and math.isclose(intero[2], 80.0, abs_tol=1e-9), repr(intero))",
+          "",
+          "    malformati = [\"\", \"M03\", \"M03;T\", \"M03;T;78.4;extra\", \";;\"]",
+          "    sentinelle = []",
+          "    for codice in malformati:",
+          "        try:",
+          "            esito = leggi(codice)",
+          "        except Exception as errore:",
+          "            esito = \"ECCEZIONE \" + type(errore).__name__",
+          "        sentinelle.append(esito)",
+          "        prova(\"il codice \" + repr(codice) + \" non produce un risultato valido\",",
+          "              not valida(esito), repr(esito))",
+          "",
+          "    eccezioni = [s for s in sentinelle",
+          "                 if isinstance(s, str) and s.startswith(\"ECCEZIONE \")]",
+          "    prova(\"nessun codice malformato fa esplodere la funzione\", not eccezioni,",
+          "          \"; \".join(eccezioni))",
+          "",
+          "    coerenti = all(s == sentinelle[0] for s in sentinelle)",
+          "    prova(\"la sentinella e' sempre la stessa\", coerenti,",
+          "          \"restituisce cose diverse: \" + repr(sentinelle))",
+          "",
+          "    prova(\"niente split: l'esercizio chiede find, indici e slicing\",",
+          "          \"split(\" not in sorgente, \"trovato split(\")",
+          "",
+          "    try:",
+          "        prova(\"dentro leggi_codice non c'e' print\",",
+          "              \"print(\" not in inspect.getsource(leggi),",
+          "              \"la funzione deve restituire, non stampare\")",
+          "    except OSError:",
+          "        pass",
+          "",
+          "    print(\"\\n--- la tua sentinella ---\")",
+          "    print(\"  \" + repr(sentinelle[0]))",
+          "    print(\"  E' quella che avevi dichiarato? Chi chiama la funzione riesce a\")",
+          "    print(\"  distinguerla da una lettura valida senza indovinare?\")",
+          "",
+          "    print(\"\")",
+          "    print(str(sum(esiti)) + \"/\" + str(len(esiti)) + \" controlli superati\")",
+          "    sys.exit(0 if all(esiti) else 1)",
+          "",
+          "",
+          "main()",
+          "",
+        ],
       },
       {
         id: "p3.trappola",
@@ -7032,6 +7344,139 @@ const MOOC_PARTS = [
           (("Gli aggregati che userai in Optimization and Management of Energy " +
             "Systems li devi saper rifare a mano, perché è così che ti accorgi quando ") +
            "una libreria ti sta rispondendo una sciocchezza."),
+        signature:
+          "media(misure) -> float · minimo(misure) -> float · " +
+          "massimo(misure) -> float · " +
+          "conta_fuori_soglia(misure, minima, massima) -> int",
+        test: [
+          "\"\"\"Test del Consolidamento della Parte 4.",
+          "",
+          "Uso:",
+          "    python test_p4_consolidamento.py                 # cerca soluzione.py",
+          "    python test_p4_consolidamento.py mio_file.py",
+          "",
+          "Contratto verificato:",
+          "    media(misure)                                -> float",
+          "    minimo(misure)                               -> float",
+          "    massimo(misure)                              -> float",
+          "    conta_fuori_soglia(misure, minima, massima)  -> int",
+          "",
+          "Sulla lista vuota il test non impone un risultato: registra cosa fa il tuo",
+          "codice e ti chiede di confrontarlo con quello che avevi dichiarato.",
+          "\"\"\"",
+          "",
+          "im" + "port importlib.util",
+          "im" + "port math",
+          "im" + "port pathlib",
+          "im" + "port sys",
+          "",
+          "esiti = []",
+          "",
+          "",
+          "def prova(nome, ok, dettaglio=\"\"):",
+          "    esiti.append(bool(ok))",
+          "    riga = (\"OK   \" if ok else \"FAIL \") + nome",
+          "    if not ok and dettaglio:",
+          "        riga += \"   -> \" + dettaglio",
+          "    print(riga)",
+          "",
+          "",
+          "def quasi(valore, atteso):",
+          "    if not isinstance(valore, (int, float)) or isinstance(valore, bool):",
+          "        return False",
+          "    return math.isclose(valore, atteso, rel_tol=1e-9, abs_tol=1e-9)",
+          "",
+          "",
+          "def carica(nome):",
+          "    percorso = pathlib.Path(nome)",
+          "    if not percorso.exists():",
+          "        print(\"File non trovato: \" + str(percorso))",
+          "        print(\"Salva il tuo lavoro come soluzione.py, oppure passa il nome del file.\")",
+          "        sys.exit(2)",
+          "    spec = importlib.util.spec_from_file_location(\"soluzione\", percorso)",
+          "    modulo = importlib.util.module_from_spec(spec)",
+          "    spec.loader.exec_module(modulo)",
+          "    return modulo, percorso.read_text(encoding=\"utf-8\")",
+          "",
+          "",
+          "def main():",
+          "    nome = sys.argv[1] if len(sys.argv) > 1 else \"soluzione.py\"",
+          "    modulo, sorgente = carica(nome)",
+          "",
+          "    richieste = (\"media\", \"minimo\", \"massimo\", \"conta_fuori_soglia\")",
+          "    for funzione in richieste:",
+          "        prova(\"esiste \" + funzione, hasattr(modulo, funzione))",
+          "    if not all(hasattr(modulo, f) for f in richieste):",
+          "        print(\"\\nMancano delle funzioni: il resto del test non puo' girare.\")",
+          "        sys.exit(1)",
+          "",
+          "    dati = [20.0, 22.5, 19.0, 25.5, 21.0]",
+          "    prova(\"media su cinque valori\", quasi(modulo.media(dati), 21.6),",
+          "          repr(modulo.media(dati)))",
+          "    prova(\"minimo su cinque valori\", quasi(modulo.minimo(dati), 19.0),",
+          "          repr(modulo.minimo(dati)))",
+          "    prova(\"massimo su cinque valori\", quasi(modulo.massimo(dati), 25.5),",
+          "          repr(modulo.massimo(dati)))",
+          "",
+          "    uno = [7.5]",
+          "    prova(\"media di un solo elemento\", quasi(modulo.media(uno), 7.5))",
+          "    prova(\"minimo di un solo elemento\", quasi(modulo.minimo(uno), 7.5))",
+          "    prova(\"massimo di un solo elemento\", quasi(modulo.massimo(uno), 7.5))",
+          "",
+          "    negativi = [-5.0, -1.0, -9.5]",
+          "    prova(\"minimo con valori negativi\", quasi(modulo.minimo(negativi), -9.5),",
+          "          repr(modulo.minimo(negativi)))",
+          "    prova(\"massimo con valori negativi\", quasi(modulo.massimo(negativi), -1.0),",
+          "          repr(modulo.massimo(negativi)))",
+          "",
+          "    copia = list(dati)",
+          "    modulo.media(dati)",
+          "    modulo.minimo(dati)",
+          "    modulo.massimo(dati)",
+          "    prova(\"le funzioni non modificano la lista che ricevono\", dati == copia,",
+          "          repr(dati))",
+          "",
+          "    prova(\"nessun valore fuori soglia\",",
+          "          modulo.conta_fuori_soglia(dati, 15.0, 30.0) == 0,",
+          "          repr(modulo.conta_fuori_soglia(dati, 15.0, 30.0)))",
+          "    prova(\"due valori fuori soglia\",",
+          "          modulo.conta_fuori_soglia(dati, 20.0, 23.0) == 2,",
+          "          repr(modulo.conta_fuori_soglia(dati, 20.0, 23.0)))",
+          "    prova(\"tutti i valori fuori soglia\",",
+          "          modulo.conta_fuori_soglia(dati, 100.0, 200.0) == len(dati),",
+          "          repr(modulo.conta_fuori_soglia(dati, 100.0, 200.0)))",
+          "    prova(\"i valori esattamente sulla soglia non contano come fuori\",",
+          "          modulo.conta_fuori_soglia([20.0, 30.0], 20.0, 30.0) == 0,",
+          "          \"vedi la nota in fondo\")",
+          "",
+          "    vietate = [v for v in (\"sum(\", \"min(\", \"max(\") if v in sorgente]",
+          "    prova(\"niente sum, min o max dentro il tuo file\", not vietate,",
+          "          \"trovate: \" + \", \".join(vietate))",
+          "    prova(\"c'e' almeno un ciclo for esplicito\", \"for \" in sorgente)",
+          "",
+          "    print(\"\\n--- lista vuota: comportamento registrato, non giudicato ---\")",
+          "    for funzione in (\"media\", \"minimo\", \"massimo\"):",
+          "        try:",
+          "            esito = repr(getattr(modulo, funzione)([]))",
+          "        except Exception as errore:",
+          "            esito = \"solleva \" + type(errore).__name__ + \": \" + str(errore)",
+          "        print(\"  \" + funzione + \"([]) -> \" + esito)",
+          "    print(\"  Coincide con quello che avevi scritto nel commento?\")",
+          "    print(\"  Se no, il lavoro e' li': non e' un dettaglio, e' una decisione.\")",
+          "",
+          "    print(\"\\n--- nota sui valori esattamente sulla soglia ---\")",
+          "    print(\"  Il test assume che minima e massima siano INCLUSE, cioe' dentro.\")",
+          "    print(\"  Se avevi deciso il contrario, quel FAIL non e' un tuo errore:\")",
+          "    print(\"  cambia il test oppure dichiara la scelta. Ma dichiarala.\")",
+          "",
+          "    print(\"\")",
+          "    print(str(sum(esiti)) + \"/\" + str(len(esiti)) + \" controlli superati\")",
+          "    sys.exit(0 if all(esiti) else 1)",
+          "",
+          "",
+          "main()",
+          "",
+        ],
       },
       {
         id: "p4.industriale",
@@ -7471,6 +7916,7 @@ function emptyMoocExerciseState() {
     evidence: "",
     note: "",
     completedAt: null,
+    attachment: null,
   };
 }
 function moocPartProgress(state, n) {
@@ -7756,6 +8202,32 @@ function esc(v) {
     (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c],
   );
 }
+function attachmentMarkup(attachment, kind) {
+  const input = `<label><span>Allega il file</span><input type="file" \
+accept=".py,.txt,text/plain" data-${kind}-attachment></label>`;
+  if (!attachment) return `<div class="attachment-row">${input}</div>`;
+  const content = String(attachment.content || ""),
+    lines = content.split("\n").length,
+    size = Math.max(0, Number(attachment.size) || 0),
+    parsedDate = new Date(attachment.at),
+    date = Number.isFinite(parsedDate.getTime())
+      ? parsedDate.toLocaleDateString("it-IT")
+      : "data non disponibile";
+  return `<div class="attachment-row">${input}<div class="attachment-meta"><b>\
+${esc(attachment.name)}</b><span>${(size / 1024).toFixed(1)} KB</span><span>\
+${esc(date)}</span><button type="button" class="btn" data-${kind}-remove>\
+Rimuovi</button></div><details class="attachment-preview"><summary>\
+${esc(attachment.name)} · ${lines} righe</summary><pre>\
+${esc(content)}</pre></details></div>`;
+}
+function moocTestMarkup(exercise) {
+  if (!exercise.signature || !Array.isArray(exercise.test)) return "";
+  const fileName = "test_" + exercise.id.replace(".", "_") + ".py";
+  return `<div class="test-download"><button type="button" class="btn" \
+data-mooc-test>Scarica il test (.py)</button><span class="small muted">\
+Salva il tuo lavoro come <code>soluzione.py</code> nella stessa cartella, poi: \
+<code>python ${esc(fileName)}</code></span></div>`;
+}
 function hm(min) {
   const safe = Math.max(0, Number(min) || 0),
     h = Math.floor(safe / 60),
@@ -7792,9 +8264,76 @@ let S = loadState();
 function salva() {
   try {
     localStorage.setItem(KEY_V3, JSON.stringify(S));
+    return true;
   } catch (e) {
     toast("Salvataggio fallito: spazio esaurito?");
+    return false;
   }
+}
+function saveExerciseAttachment(item, attachment) {
+  const previousAttachment = item.attachment,
+    previousStatus = item.status;
+  item.attachment = attachment;
+  if (item.status === "todo") item.status = "doing";
+  const serialized = JSON.stringify(S);
+  if (new Blob([serialized]).size > MAX_SERIALIZED_STATE_BYTES) {
+    item.attachment = previousAttachment;
+    item.status = previousStatus;
+    toast("Spazio esaurito: esporta un backup e rimuovi qualche allegato.");
+    return false;
+  }
+  try {
+    localStorage.setItem(KEY_V3, serialized);
+    return true;
+  } catch (e) {
+    item.attachment = previousAttachment;
+    item.status = previousStatus;
+    toast("Spazio esaurito: esporta un backup e rimuovi qualche allegato.");
+    return false;
+  }
+}
+function bindAttachment(article, kind, ensureItem, rerender) {
+  const input = article.querySelector(`[data-${kind}-attachment]`);
+  input.addEventListener("change", (event) => {
+    const file = event.target.files[0];
+    if (!file) return;
+    if (!/\.(py|txt)$/i.test(file.name)) {
+      event.target.value = "";
+      toast("Sono accettati solo file .py e .txt.");
+      return;
+    }
+    const reader = new FileReader();
+    const unreadable = () => {
+      event.target.value = "";
+      toast("Non sono riuscito a leggere il file.");
+    };
+    reader.onerror = unreadable;
+    reader.onabort = unreadable;
+    reader.onload = () => {
+      const content = reader.result;
+      event.target.value = "";
+      if (typeof content !== "string") return unreadable();
+      if (content.length > MAX_ATTACHMENT_CHARS) {
+        toast("File troppo grande: massimo 64 KB di testo.");
+        return;
+      }
+      saveExerciseAttachment(ensureItem(), {
+        name: file.name,
+        size: file.size,
+        at: new Date().toISOString(),
+        content,
+      });
+      rerender();
+    };
+    reader.readAsText(file);
+  });
+  const remove = article.querySelector(`[data-${kind}-remove]`);
+  if (remove)
+    remove.addEventListener("click", () => {
+      ensureItem().attachment = null;
+      salva();
+      rerender();
+    });
 }
 function ensureTask(n, i) {
   const k = taskKey(n, i);
@@ -8238,6 +8777,7 @@ ${challenge ? `<span><b>Livello personale</b> · ${esc(challenge)}</span>` : ""}
 maxlength="5000" data-extra-evidence value="\
 ${esc(saved.evidence || saved.note || "")}" \
 placeholder="file, test, risultato o spiegazione"></label></div>\
+${attachmentMarkup(saved.attachment, "extra")}\
 <details><summary>Mostra un suggerimento</summary><p>${esc(exercise.hint)}</p></details>`;
     article.querySelector("[data-extra-status]").addEventListener("change", (event) => {
       const item = ensureExtra(exercise.id);
@@ -8253,6 +8793,12 @@ placeholder="file, test, risultato o spiegazione"></label></div>\
       salva();
       renderSettimana();
     });
+    bindAttachment(
+      article,
+      "extra",
+      () => ensureExtra(exercise.id),
+      renderSettimana,
+    );
     host.appendChild(article);
   });
   $("#extraProgress").textContent = progress.done + "/" + progress.total + " completati";
@@ -8301,14 +8847,18 @@ ${esc(exercise.label)}</p><span>${statusBadge(saved.status)}</span></div>\
 <p class="extra-prompt">${esc(exercise.prompt)}</p>\
 <div class="extra-meta"><span><b>Vincoli</b> · ${esc(exercise.constraints)}</span>\
 <span><b>Riuscito quando</b> · ${esc(exercise.success)}</span>\
-<span><b>Perché ti serve dopo</b> · ${esc(exercise.future)}</span></div>\
+<span><b>Perché ti serve dopo</b> · ${esc(exercise.future)}</span>\
+${exercise.signature ? `<span><b>Firma attesa</b> · ${esc(exercise.signature)}</span>` : ""}\
+</div>\
 <div class="extra-controls"><label><span>Stato</span><select data-mooc-status>\
 <option value="todo" ${saved.status === "todo" ? "selected" : ""}>Da fare</option>\
 <option value="doing" ${saved.status === "doing" ? "selected" : ""}>In corso</option>\
 <option value="done" ${saved.status === "done" ? "selected" : ""}>Fatto</option>\
 </select></label><label><span>Evidenza</span><textarea maxlength="5000" \
 data-mooc-evidence placeholder="file, test, risultato o spiegazione">\
-${esc(saved.evidence || saved.note || "")}</textarea></label></div>`;
+${esc(saved.evidence || saved.note || "")}</textarea></label></div>\
+${attachmentMarkup(saved.attachment, "mooc")}\
+${moocTestMarkup(exercise)}`;
       article.querySelector("[data-mooc-status]").addEventListener("change", (event) => {
         const item = ensureMoocExercise(exercise.id);
         item.status = event.target.value;
@@ -8323,6 +8873,23 @@ ${esc(saved.evidence || saved.note || "")}</textarea></label></div>`;
         salva();
         renderMooc();
       });
+      bindAttachment(
+        article,
+        "mooc",
+        () => ensureMoocExercise(exercise.id),
+        renderMooc,
+      );
+      const testButton = article.querySelector("[data-mooc-test]");
+      if (testButton)
+        testButton.addEventListener("click", () => {
+          const fileName = "test_" + exercise.id.replace(".", "_") + ".py",
+            blob = new Blob([exercise.test.join("\n")], { type: "text/plain" }),
+            a = document.createElement("a");
+          a.href = URL.createObjectURL(blob);
+          a.download = fileName;
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+        });
       stack.appendChild(article);
     });
     host.appendChild(details);

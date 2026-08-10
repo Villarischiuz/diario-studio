@@ -310,3 +310,47 @@ del repo (SHA1 `e9df3bb…`, 329865 byte) e provata con Playwright direttamente 
 
 L'utente deve ancora importare `D:\Downloads\diario-studio-2026-08-10-aggiornato.json`, ora che la
 copia che apre è la 3.4.0.
+
+## Sessione 2026-08-10 — ciclo 6
+
+### Fatto
+
+Allegato file `.py`/`.txt` nelle card degli esercizi (extra e MOOC): il testo finisce nel
+`localStorage` con anteprima escapata, limite di 64 KB per file e guardia a 4 MB sul salvataggio
+complessivo. Rifiuti espliciti per estensione, dimensione e file illeggibile.
+
+Firma attesa e bottone "Scarica il test (.py)" sui **tre soli** esercizi con un contratto definito
+(`p3.consolidamento`, `p3.industriale`, `p4.consolidamento`). Gli altri 24 non mostrano nulla: il
+limite dichiarato all'utente resta visibile invece di essere mascherato.
+
+I tre sorgenti Python sono stati scritti da Claude e **provati prima della consegna** contro una
+soluzione corretta e una deliberatamente sbagliata (19/19 vs 16/19, 14/14 vs 9/14, 16/16 vs 12/16).
+Stanno in `.ai-handoff/tests-python/` e nel dato dell'app come array di righe.
+
+`APP_VERSION` 3.4.0 → 3.5.0. Test CORE 59 → 67, browser 16 → 24.
+
+Nessuno stop preliminare: la regola sui test esistenti introdotta nel ciclo 5 ha retto.
+
+### Fase 3 ciclo 6 — revisione: APPROVATO
+
+Dettaglio in `.ai-handoff/CLAUDE_REVIEW.md`. In sintesi: suite rieseguite da me (67/67 e 24/24);
+i tre sorgenti Python ricomposti sono **identici riga per riga** ai file originali; verifica e2e
+indipendente che conferma i due comportamenti critici — il bottone del test **non** compare dove un
+test non esiste, e un `.png` viene rifiutato **senza** entrare nello stato.
+
+### Cartella `conferme/`
+
+27 file `.py` generati da `MOOC_PARTS`, uno per esercizio, in `conferme/parte N/<tipo>.py`: dentro
+consegna, vincoli, criterio di riuscita, "puoi usare" / "non ancora" e il comando di verifica.
+Nessuna soluzione. Lo script non sovrascrive file esistenti (i file dell'utente sono intatti).
+I tre test Python sono stati copiati accanto agli esercizi delle parti 3 e 4.
+
+### Prossimo: ciclo 7 — chiarezza
+
+Richiesta dell'utente, tre cose insieme: (1) dichiarare in un punto solo dove si è arrivati sul MOOC
+e far dedurre al diario quali task risultano fatti; (2) un blocco "cosa faccio adesso" con una sola
+azione; (3) ogni task dichiara a quali sezioni del MOOC corrisponde. Più: **link `vscode://file/...`
+dalle card per aprire l'esercizio e il test in VS Code** — schema verificato dall'utente, funziona
+anche con lo spazio nel nome cartella (`parte%204`), quindi niente rinomina.
+
+Il conteggio dei task deve **riflettere la realtà**: è la risposta esplicita dell'utente.

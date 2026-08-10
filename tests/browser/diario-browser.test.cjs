@@ -87,6 +87,16 @@ async function completeWeekTasks(page, week) {
   await page.reload();
 }
 
+async function openMoocExercise(page, id) {
+  await page.getByRole('tab', { name: 'MOOC', exact: true }).click();
+  const article = page.locator(`[data-mooc-exercise="${id}"]`);
+  const details = article.locator('xpath=ancestor::details[1]');
+  if (!(await details.evaluate(element => element.open))) {
+    await details.locator('summary').first().click();
+  }
+  return article;
+}
+
 test('1. boot pulito su file://', { timeout: 20_000 }, async () => {
   const { context, page, consoleErrors, pageErrors } = await openApp();
   try {
@@ -242,7 +252,7 @@ test('7. import corrotto non muta lo storage; export contiene metadata', { timeo
     const chunks = [];
     for await (const chunk of stream) chunks.push(chunk);
     const payload = JSON.parse(Buffer.concat(chunks).toString('utf8'));
-    assert.equal(payload.meta.appVersion, '3.4.0');
+    assert.equal(payload.meta.appVersion, '3.5.0');
     assert.equal(payload.meta.schemaVersion, 3);
     assert.match(payload.meta.exportedAt, /^\d{4}-\d{2}-\d{2}T/);
     assertNoBrowserErrors(consoleErrors, pageErrors);
@@ -485,6 +495,206 @@ test('16. esercizi MOOC sono completi, persistenti e separati dagli extra', { ti
     assert.equal(await page.locator('#extraCard').isVisible(), true);
     assert.equal(await page.locator('#wkExtras > article').count(), 3);
     assert.match(await page.locator('#extraCard').innerText(), /Esercizi extra/);
+    assertNoBrowserErrors(consoleErrors, pageErrors);
+  } finally {
+    await context.close();
+  }
+});
+
+test('17. allegato MOOC mostra contenuto e sopravvive al reload', { timeout: 30_000 }, async () => {
+  const { context, page, consoleErrors, pageErrors } = await openApp();
+  try {
+    let exercise = await openMoocExercise(page, 'p4.consolidamento');
+    await exercise.locator('[data-mooc-attachment]').setInputFiles({
+      name: 'soluzione.py',
+      mimeType: 'text/x-python',
+      buffer: Buffer.from('def media(misure):\n    return 42\n')
+    });
+    exercise = page.locator('[data-mooc-exercise="p4.consolidamento"]');
+    await exercise.locator('.attachment-meta > b').waitFor();
+    assert.equal(await exercise.locator('.attachment-meta > b').innerText(), 'soluzione.py');
+    await exercise.locator('.attachment-preview summary').click();
+    assert.equal(
+      await exercise.locator('.attachment-preview pre').innerText(),
+      'def media(misure):\n    return 42\n'
+    );
+
+    await page.reload();
+    exercise = await openMoocExercise(page, 'p4.consolidamento');
+    assert.equal(await exercise.locator('.attachment-meta > b').innerText(), 'soluzione.py');
+    await exercise.locator('.attachment-preview summary').click();
+    assert.equal(
+      await exercise.locator('.attachment-preview pre').innerText(),
+      'def media(misure):\n    return 42\n'
+    );
+    assertNoBrowserErrors(consoleErrors, pageErrors);
+  } finally {
+    await context.close();
+  }
+});
+
+test('18. Rimuovi cancella allegato MOOC e conserva uno stato valido', { timeout: 30_000 }, async () => {
+  const { context, page, consoleErrors, pageErrors } = await openApp();
+  try {
+    let exercise = await openMoocExercise(page, 'p4.consolidamento');
+    await exercise.locator('[data-mooc-attachment]').setInputFiles({
+      name: 'soluzione.py',
+      mimeType: 'text/x-python',
+      buffer: Buffer.from('print("prova")\n')
+    });
+    exercise = page.locator('[data-mooc-exercise="p4.consolidamento"]');
+    await exercise.locator('[data-mooc-remove]').click();
+    assert.equal(await exercise.locator('[data-mooc-remove]').count(), 0);
+    const stored = await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem('diarioStudioSI.v3'));
+      return {
+        attachment: state.moocPartExercises['p4.consolidamento'].attachment,
+        valid: validaStato(state, todayIso(), mondayCurrent()).ok
+      };
+    });
+    assert.equal(stored.attachment, null);
+    assert.equal(stored.valid, true);
+    assertNoBrowserErrors(consoleErrors, pageErrors);
+  } finally {
+    await context.close();
+  }
+});
+
+test('19. estensione allegato non ammessa mostra il toast e non muta lo stato', { timeout: 30_000 }, async () => {
+  const { context, page, consoleErrors, pageErrors } = await openApp();
+  try {
+    const exercise = await openMoocExercise(page, 'p4.consolidamento');
+    const before = await page.evaluate(() => localStorage.getItem('diarioStudioSI.v3'));
+    await exercise.locator('[data-mooc-attachment]').setInputFiles({
+      name: 'soluzione.js',
+      mimeType: 'text/javascript',
+      buffer: Buffer.from('console.log(42)')
+    });
+    assert.equal(
+      await page.locator('#toast').innerText(),
+      'Sono accettati solo file .py e .txt.'
+    );
+    assert.equal(await page.evaluate(() => localStorage.getItem('diarioStudioSI.v3')), before);
+    assertNoBrowserErrors(consoleErrors, pageErrors);
+  } finally {
+    await context.close();
+  }
+});
+
+test('20. download test compare solo sugli esercizi previsti', { timeout: 30_000 }, async () => {
+  const { context, page, consoleErrors, pageErrors } = await openApp();
+  try {
+    const consolidation = await openMoocExercise(page, 'p4.consolidamento');
+    const trap = await openMoocExercise(page, 'p4.trappola');
+    assert.equal(await consolidation.locator('[data-mooc-test]').count(), 1);
+    assert.match(await consolidation.innerText(), /Firma attesa/);
+    assert.equal(await trap.locator('[data-mooc-test]').count(), 0);
+    assert.doesNotMatch(await trap.innerText(), /Firma attesa/);
+    assertNoBrowserErrors(consoleErrors, pageErrors);
+  } finally {
+    await context.close();
+  }
+});
+
+test('21. la card Esercizi extra allega e conserva un file', { timeout: 30_000 }, async () => {
+  const { context, page, consoleErrors, pageErrors } = await openApp();
+  try {
+    await page.getByRole('tab', { name: 'Settimana', exact: true }).click();
+    let exercise = page.locator('#wkExtras > article').first();
+    await exercise.locator('[data-extra-attachment]').setInputFiles({
+      name: 'turno.txt',
+      mimeType: 'text/plain',
+      buffer: Buffer.from('risultato turno A\n')
+    });
+    exercise = page.locator('#wkExtras > article').first();
+    await exercise.getByText('turno.txt', { exact: true }).waitFor();
+    await page.reload();
+    await page.getByRole('tab', { name: 'Settimana', exact: true }).click();
+    exercise = page.locator('#wkExtras > article').first();
+    assert.equal(await exercise.getByText('turno.txt', { exact: true }).count(), 1);
+    const stored = await page.evaluate(() => {
+      const extras = JSON.parse(localStorage.getItem('diarioStudioSI.v3')).extraExercises;
+      return Object.values(extras)[0].attachment;
+    });
+    assert.equal(stored.content, 'risultato turno A\n');
+    assertNoBrowserErrors(consoleErrors, pageErrors);
+  } finally {
+    await context.close();
+  }
+});
+
+test('22. allegato oltre 64 KB viene rifiutato senza mutare lo stato', { timeout: 30_000 }, async () => {
+  const { context, page, consoleErrors, pageErrors } = await openApp();
+  try {
+    const exercise = await openMoocExercise(page, 'p4.consolidamento');
+    const before = await page.evaluate(() => localStorage.getItem('diarioStudioSI.v3'));
+    await exercise.locator('[data-mooc-attachment]').setInputFiles({
+      name: 'troppo.py',
+      mimeType: 'text/x-python',
+      buffer: Buffer.from('x'.repeat(65537))
+    });
+    await page.waitForFunction(() =>
+      document.querySelector('#toast')?.textContent ===
+        'File troppo grande: massimo 64 KB di testo.'
+    );
+    assert.equal(
+      await page.locator('#toast').innerText(),
+      'File troppo grande: massimo 64 KB di testo.'
+    );
+    assert.equal(await page.evaluate(() => localStorage.getItem('diarioStudioSI.v3')), before);
+    assertNoBrowserErrors(consoleErrors, pageErrors);
+  } finally {
+    await context.close();
+  }
+});
+
+test('23. errore FileReader mostra il rifiuto esplicito', { timeout: 30_000 }, async () => {
+  const { context, page, consoleErrors, pageErrors } = await openApp();
+  try {
+    const exercise = await openMoocExercise(page, 'p4.consolidamento');
+    await page.evaluate(() => {
+      FileReader.prototype.readAsText = function () {
+        this.dispatchEvent(new ProgressEvent('error'));
+      };
+    });
+    await exercise.locator('[data-mooc-attachment]').setInputFiles({
+      name: 'illeggibile.py',
+      mimeType: 'text/x-python',
+      buffer: Buffer.from('print(42)')
+    });
+    assert.equal(
+      await page.locator('#toast').innerText(),
+      'Non sono riuscito a leggere il file.'
+    );
+    assertNoBrowserErrors(consoleErrors, pageErrors);
+  } finally {
+    await context.close();
+  }
+});
+
+test('24. guardia 4 MB conserva allegato precedente e stato persistito', { timeout: 30_000 }, async () => {
+  const { context, page, consoleErrors, pageErrors } = await openApp();
+  try {
+    const exercise = await openMoocExercise(page, 'p4.consolidamento');
+    await page.evaluate(() => {
+      S.note.__attachmentGuard = 'x'.repeat(4 * 1024 * 1024);
+    });
+    const before = await page.evaluate(() => localStorage.getItem('diarioStudioSI.v3'));
+    await exercise.locator('[data-mooc-attachment]').setInputFiles({
+      name: 'soluzione.py',
+      mimeType: 'text/x-python',
+      buffer: Buffer.from('print(42)')
+    });
+    await page.waitForFunction(() =>
+      document.querySelector('#toast')?.textContent ===
+        'Spazio esaurito: esporta un backup e rimuovi qualche allegato.'
+    );
+    assert.equal(
+      await page.locator('#toast').innerText(),
+      'Spazio esaurito: esporta un backup e rimuovi qualche allegato.'
+    );
+    assert.equal(await page.evaluate(() => localStorage.getItem('diarioStudioSI.v3')), before);
+    assert.equal(await exercise.locator('[data-mooc-remove]').count(), 0);
     assertNoBrowserErrors(consoleErrors, pageErrors);
   } finally {
     await context.close();

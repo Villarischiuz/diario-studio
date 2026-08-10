@@ -15,6 +15,7 @@ function loadCore() {
   const context = {};
   const names = [
     'APP_VERSION', 'SCHEMA_VERSION', 'PERSIST_MS', 'MAX_TASK_MINUTES',
+    'MAX_ATTACHMENT_CHARS', 'MAX_SERIALIZED_STATE_BYTES',
     'R', 'MODI', 'CORSI', 'FASI', 'CUR', 'PRINCIPI', 'STATI', 'SRS_DEFAULT',
     'normalizeTask', 'totalCurriculumWeeks', 'totalCurriculumHours', 'phaseHours',
     'totalMilestones', 'weekByNumber', 'taskKey', 'estimatedMinutes', 'addDays',
@@ -22,7 +23,8 @@ function loadCore() {
     'canAnticipateWeek', 'isGiornoAttivo',
     'emptyTask', 'canCompleteTask', 'setTaskStatus', 'weeklyProgress',
     'closureMetrics', 'closureAddsRecalls', 'normalizeRecall', 'gradeRecall',
-    'createDefaultState', 'migrateV2', 'validaStato', 'exportPayload',
+    'createDefaultState', 'normalizeAttachment', 'normalizeV3',
+    'migrateV2', 'validaStato', 'exportPayload',
     'elapsedSessionSeconds', 'calcolaCreditoSessione', 'devePersistere',
     'pendingSessionCredit', 'BASELINE_ITEMS', 'gateDefinitions'
   ];

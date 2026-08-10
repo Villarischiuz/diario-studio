@@ -57,7 +57,7 @@ test('import valido accettato; cinque corruzioni rifiutate con errore specifico'
 
 test('export contiene metadata richiesti', () => {
   const p = c.exportPayload(c.createDefaultState('2026-08-03'), '2026-08-06T12:00:00.000Z');
-  assert.equal(p.meta.appVersion, '3.4.0');
+  assert.equal(p.meta.appVersion, '3.5.0');
   assert.equal(p.meta.schemaVersion, 3);
   assert.equal(p.meta.exportedAt, '2026-08-06T12:00:00.000Z');
   assert.ok(p.state);
@@ -92,7 +92,8 @@ test('import v3 completa una voce MOOC parziale senza interferire con gli extra'
       status: 'todo',
       evidence: 'prova-mooc',
       note: '',
-      completedAt: null
+      completedAt: null,
+      attachment: null
     }
   );
   assert.equal(result.state.extraExercises['x1.fundamental'].status, 'done');
@@ -109,4 +110,97 @@ test('campi v3 mancanti ricevono default con warning, inclusi oggetti annidati',
   assert.ok(result.state.gates['0']);
   assert.ok(result.state.baseline.risposte);
   assert.equal(result.state.anticipoSettimana, 0);
+});
+
+test('import v3 rifiuta attachment non oggetto e content non stringa', () => {
+  const cases = [
+    ['extraExercises', 'x1.fundamental', 42, /attachment.*null o un oggetto/],
+    [
+      'moocPartExercises',
+      'p4.consolidamento',
+      { name: 'soluzione.py', content: 42 },
+      /attachment\.content.*stringa/
+    ]
+  ];
+  for (const [map, id, attachment, expected] of cases) {
+    const input = c.createDefaultState('2026-08-03');
+    input[map][id] = { attachment };
+    const result = c.validaStato(input, '2026-08-06', '2026-08-03');
+    assert.equal(result.ok, false);
+    assert.match(result.errori.join(' '), expected);
+  }
+});
+
+test('import v3 tronca attachment.content oltre MAX_ATTACHMENT_CHARS', () => {
+  const input = c.createDefaultState('2026-08-03');
+  input.moocPartExercises['p4.consolidamento'] = {
+    attachment: {
+      name: 'soluzione.py',
+      size: c.MAX_ATTACHMENT_CHARS + 10,
+      at: '2026-08-10T10:00:00.000Z',
+      content: 'x'.repeat(c.MAX_ATTACHMENT_CHARS + 10)
+    }
+  };
+  const result = c.validaStato(input, '2026-08-10', '2026-08-03');
+  assert.equal(result.ok, true);
+  const attachment = result.state.moocPartExercises['p4.consolidamento'].attachment;
+  assert.equal(attachment.content.length, c.MAX_ATTACHMENT_CHARS);
+  assert.equal(attachment.content, 'x'.repeat(c.MAX_ATTACHMENT_CHARS));
+});
+
+test('normalizeV3 sanifica tutti i campi attachment senza fidarsi', () => {
+  const input = c.createDefaultState('2026-08-03');
+  input.extraExercises['x1.fundamental'] = { attachment: 'rotto' };
+  input.moocPartExercises['p4.consolidamento'] = {
+    attachment: {
+      name: 42,
+      size: 'non-finito',
+      at: 7,
+      content: { testo: true }
+    }
+  };
+  const normalized = c.normalizeV3(input, '2026-08-03').state;
+  assert.equal(normalized.extraExercises['x1.fundamental'].attachment, null);
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(normalized.moocPartExercises['p4.consolidamento'].attachment)),
+    { name: '42', size: 0, at: '7', content: '[object Object]' }
+  );
+});
+
+test('backup 3.4.0 senza attachment riceve null con warning e conserva i dati', () => {
+  const input = c.createDefaultState('2026-08-03');
+  input.appVersion = '3.4.0';
+  input.moocPartExercises['p4.consolidamento'] = {
+    status: 'done',
+    evidence: '19/19',
+    note: 'conserva',
+    completedAt: '2026-08-10'
+  };
+  const result = c.validaStato(input, '2026-08-10', '2026-08-03');
+  assert.equal(result.ok, true);
+  const exercise = result.state.moocPartExercises['p4.consolidamento'];
+  assert.equal(exercise.status, 'done');
+  assert.equal(exercise.evidence, '19/19');
+  assert.equal(exercise.note, 'conserva');
+  assert.equal(exercise.completedAt, '2026-08-10');
+  assert.equal(exercise.attachment, null);
+  assert.match(result.warnings.join(' '), /p4\.consolidamento\.attachment/);
+});
+
+test('attachment sopravvive a export e import', () => {
+  const state = c.createDefaultState('2026-08-03');
+  state.extraExercises['x1.fundamental'] = c.emptyExtraExerciseState();
+  state.extraExercises['x1.fundamental'].attachment = {
+    name: 'turno.py',
+    size: 15,
+    at: '2026-08-10T10:00:00.000Z',
+    content: 'print("turno")\n'
+  };
+  const payload = c.exportPayload(state, '2026-08-10T11:00:00.000Z');
+  const result = c.validaStato(payload, '2026-08-10', '2026-08-03');
+  assert.equal(result.ok, true);
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(result.state.extraExercises['x1.fundamental'].attachment)),
+    state.extraExercises['x1.fundamental'].attachment
+  );
 });

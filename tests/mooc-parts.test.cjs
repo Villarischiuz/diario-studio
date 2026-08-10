@@ -1,5 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 const { loadCore } = require('./estrai-core.cjs');
 const c = loadCore();
 
@@ -72,4 +74,38 @@ test('moocPartExercises restituisce copie indipendenti dal dato normativo', () =
   copy.push({ id: 'spurio' });
   assert.notEqual(c.MOOC_PARTS[3].exercises[0].prompt, 'mutato');
   assert.equal(c.MOOC_PARTS[3].exercises.length, 3);
+});
+
+test('firma e test compaiono insieme solo sui tre esercizi previsti', () => {
+  const exercises = c.MOOC_PARTS.flatMap(part => part.exercises);
+  for (const exercise of exercises) {
+    assert.equal(Boolean(exercise.signature), Boolean(exercise.test), exercise.id);
+  }
+  assert.deepEqual(
+    Array.from(exercises.filter(exercise => exercise.test), exercise => exercise.id),
+    ['p3.consolidamento', 'p3.industriale', 'p4.consolidamento']
+  );
+});
+
+test('i test Python hanno struttura eseguibile e righe entro 120 caratteri', () => {
+  const exercises = c.MOOC_PARTS.flatMap(part => part.exercises).filter(exercise => exercise.test);
+  for (const exercise of exercises) {
+    assert.ok(Array.isArray(exercise.test) && exercise.test.length > 0, exercise.id);
+    assert.equal(exercise.test.every(line => typeof line === 'string'), true, exercise.id);
+    assert.equal(exercise.test.every(line => line.length <= 120), true, exercise.id);
+    const source = exercise.test.join('\n');
+    assert.match(source, /def main\(/, exercise.id);
+    assert.match(source, /sys\.exit\(/, exercise.id);
+    assert.doesNotMatch(source, /\r/, exercise.id);
+  }
+});
+
+test('i test Python ricomposti sono identici ai tre file normativi', () => {
+  const sourceDir = path.join(__dirname, '..', '.ai-handoff', 'tests-python');
+  const exercises = c.MOOC_PARTS.flatMap(part => part.exercises).filter(exercise => exercise.test);
+  for (const exercise of exercises) {
+    const name = `test_${exercise.id.replace('.', '_')}.py`;
+    const expected = fs.readFileSync(path.join(sourceDir, name), 'utf8');
+    assert.equal(exercise.test.join('\n'), expected, name);
+  }
 });
