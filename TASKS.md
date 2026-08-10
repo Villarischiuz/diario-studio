@@ -393,3 +393,23 @@ Dettaglio in `.ai-handoff/CLAUDE_REVIEW.md`.
 
 I task allineati risultano fatti con **zero minuti tracciati**: è voluto, il tempo non si inventa.
 Finché non userà il timer, le metriche di ritmo resteranno vuote.
+
+### Ciclo 7 committato e copia sul Desktop riallineata
+
+Commit `1e0a164` (v3.6.0).
+
+`D:\Desktop\diario-studio.html` sostituita con la 3.6.0, previo backup in
+`backups/diario-studio.desktop.20260810-pre-v3.6.0.html` (356.062 byte, la 3.5.0).
+Verificata identica byte per byte al file del repo: SHA1 `9bc444e9cda219ece29a17e800b1eac6319a6492`,
+375.256 byte, `APP_VERSION = "3.6.0"` in entrambi.
+
+**Da rifare a ogni bump di versione**: quella copia non è sotto Git e non si aggiorna da sola.
+
+### Aperto — da decidere al prossimo ciclo
+
+- **Titolo di `w2.0`** (`while, for, range; interrompere e saltare iterazioni`): `for`/`range` non
+  sono coperti dalle sue fonti MOOC. Rimandato dal ciclo 5, ancora aperto. Due strade, dettaglio a
+  riga 248: restringere il titolo al solo `while`, oppure aggiungere le fonti mancanti.
+- **Import del JSON**: l'utente deve ancora importare
+  `D:\Downloads\diario-studio-2026-08-10-aggiornato.json` nella copia del Desktop.
+- **Timer mai usato**: finché resta così, ritmo e metriche di tempo restano vuoti (vedi nota sopra).
