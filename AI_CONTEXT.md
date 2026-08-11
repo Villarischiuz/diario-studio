@@ -29,8 +29,9 @@ L'ultima riga è la più importante. Vedi §7.
 
 1. questo file;
 2. `README.md` — cosa fa l'app e come si esegue;
-3. `MOOC_PARTS` in `diario-studio.html` (~riga 6870) — le 14 parti del MOOC, con per ciascuna cosa
-   è lecito usare e cosa no;
+3. `MOOC_PARTS` in `diario-studio.html` (`grep -n "const MOOC_PARTS"`) — le prime **9** parti del
+   MOOC, quelle mappate sulle settimane S1–S9; il MOOC ne ha 14, le altre 5 non sono modellate.
+   Per ciascuna: sezioni, cosa è lecito usare (`allowed`), cosa no (`notYet`), 3 esercizi;
 4. `TASKS.md` **solo la sessione più recente**, in fondo. Il resto è archeologia: consultalo se
    devi capire perché qualcosa è come è, non per farti un'idea generale.
 

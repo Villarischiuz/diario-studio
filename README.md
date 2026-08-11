@@ -38,7 +38,8 @@ Tutte dichiarate come costanti nell'unico `<script>` di `diario-studio.html`:
 
 - `CUR` — il curriculum: 58 settimane, 398,5 ore, 145 task, 144 fonti
 - `FASI` — le 6 fasi in cui le settimane sono raggruppate
-- `MOOC_PARTS` — le 14 parti del MOOC di Helsinki con le loro sezioni ed esercizi di fine parte
+- `MOOC_PARTS` — le prime **9** parti del MOOC di Helsinki (che ne ha 14), quelle mappate sulle
+  settimane S1–S9, con sezioni e 27 esercizi di fine parte: 3 per parte
 - `PRINCIPI` — 14 principi di scienza dell'apprendimento che l'app applica e dichiara
 - `R`, `CORSI` — risorse esterne e corsi del piano di studi universitario
 
