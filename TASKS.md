@@ -472,3 +472,43 @@ identica byte per byte al file del repo: SHA1 `38a4e4535f1e7033d4fb1f3cf305176e5
 - **Timer mai usato**: ritmo e metriche di tempo restano vuoti finché non viene usato.
 - **`trappola.py` di Parte 1**: contiene `elif prod != int:` — confronta un numero con il *tipo*
   `int`, quindi è sempre vero. Non corretto di proposito: è l'esercizio dell'utente.
+
+## Sessione 2026-08-11 (2) — README riallineato e `AI_CONTEXT.md`
+
+Su revisione esterna del repo pubblicato (ChatGPT), tre rilievi, tutti accolti.
+
+### Difetto corretto: README fuori sincrono
+
+Il `README.md` era stato scritto **prima** della correzione di `w2.0` e non riallineato dopo:
+dichiarava `APP_VERSION = 3.6.0` e listava `w2.0` fra le cose aperte, entrambe false già al momento
+del push. Difetto reale, e del tipo peggiore: nel documento che si legge per primo. Corretto — 3.6.1,
+`w2.0` spostato fra le cose risolte, aggiunto l'import del JSON fra quelle aperte.
+
+**Lezione**: il README va riallineato nello stesso commit del bump, non "dopo".
+
+### Aggiunto `AI_CONTEXT.md`
+
+`TASKS.md` è ottimo come storico e pessimo come handoff: 24 KB e cresce a ogni ciclo. `AI_CONTEXT.md`
+è la pagina corta che si legge per prima — obiettivo, fonte di verità, ordine di lettura, vincoli da
+non violare (con l'elenco esplicito di cosa **non** proporre: framework, backend, spezzare l'HTML),
+metodo a tre fasi, livello di Python datato, e due sezioni che prima non erano scritte da nessuna
+parte:
+
+- **«non risolvere gli esercizi al posto suo»**, con cosa fare invece;
+- **codice dell'app ≠ codice di studio**: `conferme/parte N/*.py` non va corretto né rifattorizzato
+  da un'AI, errori compresi, perché quei file sono il registro di cosa sapevo in un dato momento.
+
+### Confine fra stato del software e stato personale
+
+Terzo rilievo, giusto e non risolvibile con un file: il repo contiene il software, non l'avanzamento.
+Quello vive in `localStorage`. Ora dichiarato sia nel README sia in `AI_CONTEXT.md` §8, con
+l'istruzione di chiedere l'export JSON quando la domanda dipende dallo stato reale.
+
+Nota trovata verificando: l'app **già oggi** consiglia, nella card «Dati» delle Impostazioni, di
+esportare almeno una volta al mese e di tenere il file versionato nel repo. Il consiglio c'era, non
+era ancora stato seguito.
+
+### Non fatto, deliberatamente
+
+Nessuna infrastruttura aggiunta. Il progetto resta file singolo, offline, senza dipendenze runtime:
+i vincoli sono deliberati e ora sono scritti dove un'AI li legge prima di proporre di violarli.

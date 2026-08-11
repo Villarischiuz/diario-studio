@@ -31,3 +31,15 @@ COME VERIFICARE
 """
 
 # --- il tuo lavoro comincia qui ---
+ore= int(input("Ore per turno: "))
+tot=0
+counter=1
+while ore>0:
+  ritmo=float(input("Ritmo orario:"))
+  tot+=ritmo
+  print(f"Alla fine dell'ora {counter} sono stati prodotti {tot} pezzi.")
+  ore-=1
+  counter+=1
+
+  
+  

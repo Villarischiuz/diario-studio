@@ -76,7 +76,7 @@ Sono vincoli veri, verificati dai test a ogni ciclo — non buone intenzioni:
   un task allineato risulta fatto con zero minuti, e le metriche di ritmo restano oneste.
 - **Ogni operazione distruttiva è reversibile** e lo dichiara prima di eseguire.
 
-Versione corrente: `APP_VERSION = 3.6.0`, `SCHEMA_VERSION = 3`.
+Versione corrente: `APP_VERSION = 3.6.1`, `SCHEMA_VERSION = 3`.
 
 ## Come è stato costruito
 
@@ -93,9 +93,21 @@ revisione e le decisioni rimandate, non solo i successi.
 
 ## Stato e cose aperte
 
-- **Titolo di `w2.0`** — si intitola «while, for, range», ma le sue fonti MOOC insegnano solo
-  `while`; `for` e `range` stanno in Parte 4 sezione 4, assegnata a `w4.2`. Da correggere.
 - **Timer mai usato** — finché non viene usato, le metriche di ritmo restano vuote per costruzione.
+- **Import del JSON** — c'è un export di stato non ancora reimportato nella copia in uso.
+
+Risolto nella 3.6.1: il titolo di `w2.0` prometteva `for` e `range`, che le sue fonti MOOC non
+insegnano; sono stati ricondotti a `w4.2`, dove il MOOC li colloca davvero.
+
+## Nota per chi legge questo repo con un'AI
+
+Parti da **[`AI_CONTEXT.md`](AI_CONTEXT.md)**, non da `TASKS.md`: è una pagina corta con obiettivo,
+fonte di verità, ordine di lettura, vincoli da non violare e — importante — la regola che gli
+esercizi in `conferme/` **non vanno risolti** al posto di chi studia.
+
+Attenzione a un limite strutturale: questo repository contiene il **software**, non l'**avanzamento
+personale**. Quello vive in `localStorage`, sul browser. Se una domanda dipende da cosa è stato
+davvero spuntato, tracciato o importato nell'app, GitHub da solo non basta: serve l'export JSON.
 
 ## Licenza
 

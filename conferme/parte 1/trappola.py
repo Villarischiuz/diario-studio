@@ -47,3 +47,7 @@ else:
     print(f"Gli scarti sono il {perc}, ATTENZIONE")
   else:
     print(f"Gli scarti sono il {perc}, FERMO")
+
+  """Coem immaginato, sapevo che, sia i pezzi prodotti che quelli scartati sarebbero stati pezzi interi. al momento non ho le capacità per stamprare nel modo giusto l'errore.
+    secondo i mio ragionamento con i numeri 0.02 e 0.05 stampa tranquillamente ATTENZIONE. ovviamente con str o float si blocca. Per quanto riguarda gli spazi, non ci sono problemi.
+    """
