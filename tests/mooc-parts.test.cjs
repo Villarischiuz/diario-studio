@@ -1,6 +1,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const childProcess = require('node:child_process');
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 const { loadCore } = require('./estrai-core.cjs');
 const c = loadCore();
@@ -34,6 +36,26 @@ test('campi descrittivi e testi degli esercizi MOOC non sono vuoti', () => {
         assert.ok(String(exercise[field]).trim(), `${exercise.id}: ${field}`);
       }
     }
+  }
+});
+
+test('le 21 tracce discorsive delle Parti 3-9 coincidono con il testo normativo', () => {
+  const normative = JSON.parse(
+    fs.readFileSync(path.join(__dirname, 'fixtures', 'tracce-mooc.json'), 'utf8')
+  );
+  const expectedIds = [];
+  for (let part = 3; part <= 9; part += 1) {
+    for (const type of ['consolidamento', 'industriale', 'trappola']) {
+      expectedIds.push(`p${part}.${type}`);
+    }
+  }
+  const normativeIds = Object.keys(normative).filter(id => /^p[3-9]\./.test(id));
+  assert.deepEqual(normativeIds, expectedIds);
+  const exercises = new Map(
+    c.MOOC_PARTS.flatMap(part => part.exercises).map(exercise => [exercise.id, exercise])
+  );
+  for (const id of expectedIds) {
+    assert.equal(exercises.get(id).prompt, normative[id].prompt, id);
   }
 });
 
@@ -108,14 +130,27 @@ test('moocPartExercises restituisce copie indipendenti dal dato normativo', () =
   assert.equal(c.MOOC_PARTS[3].exercises.length, 3);
 });
 
-test('firma e test compaiono insieme solo sui tre esercizi previsti', () => {
+test('firma e test compaiono insieme solo sui dodici esercizi previsti', () => {
   const exercises = c.MOOC_PARTS.flatMap(part => part.exercises);
   for (const exercise of exercises) {
     assert.equal(Boolean(exercise.signature), Boolean(exercise.test), exercise.id);
   }
   assert.deepEqual(
     Array.from(exercises.filter(exercise => exercise.test), exercise => exercise.id),
-    ['p3.consolidamento', 'p3.industriale', 'p4.consolidamento']
+    [
+      'p3.consolidamento',
+      'p3.industriale',
+      'p4.consolidamento',
+      'p5.consolidamento',
+      'p7.consolidamento',
+      'p7.industriale',
+      'p8.consolidamento',
+      'p8.industriale',
+      'p8.trappola',
+      'p9.consolidamento',
+      'p9.industriale',
+      'p9.trappola'
+    ]
   );
 });
 
@@ -132,13 +167,38 @@ test('i test Python hanno struttura eseguibile e righe entro 120 caratteri', () 
   }
 });
 
-test('i test Python ricomposti sono identici ai tre file normativi', () => {
-  const sourceDir = path.join(__dirname, '..', '.ai-handoff', 'tests-python');
+test('i test Python ricomposti sono identici ai dodici file normativi', () => {
+  const sourceDir = path.join(__dirname, 'fixtures', 'mooc-tests');
   const exercises = c.MOOC_PARTS.flatMap(part => part.exercises).filter(exercise => exercise.test);
   for (const exercise of exercises) {
     const name = `test_${exercise.id.replace('.', '_')}.py`;
     const expected = fs.readFileSync(path.join(sourceDir, name), 'utf8');
     assert.equal(exercise.test.join('\n'), expected, name);
+  }
+});
+
+test('i dodici test Python ricomposti superano py_compile fuori dal repository', t => {
+  const python = childProcess.spawnSync('python', ['--version'], { encoding: 'utf8' });
+  if (python.error?.code === 'ENOENT') {
+    t.skip('Python non disponibile');
+    return;
+  }
+  assert.equal(python.status, 0, python.stderr || python.stdout);
+
+  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'diario-mooc-tests-'));
+  try {
+    const exercises = c.MOOC_PARTS.flatMap(part => part.exercises).filter(exercise => exercise.test);
+    for (const exercise of exercises) {
+      const name = `test_${exercise.id.replace('.', '_')}.py`;
+      const tempFile = path.join(tempDir, name);
+      fs.writeFileSync(tempFile, exercise.test.join('\n'), 'utf8');
+      const compiled = childProcess.spawnSync('python', ['-m', 'py_compile', tempFile], {
+        encoding: 'utf8'
+      });
+      assert.equal(compiled.status, 0, `${name}: ${compiled.stderr || compiled.stdout}`);
+    }
+  } finally {
+    fs.rmSync(tempDir, { recursive: true, force: true });
   }
 });
 

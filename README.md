@@ -24,8 +24,8 @@ la riga che spiega perché è quella.
 
 | File | Cosa contiene |
 |---|---|
-| `diario-studio.html` | L'applicazione intera: markup, CSS, dati curricolari, logica. ~375 KB |
-| `conferme/parte N/` | 27 esercizi Python generati dal curriculum, uno per esercizio, più 3 test |
+| `diario-studio.html` | L'applicazione intera: markup, CSS, dati curricolari, logica. ~475 KB |
+| `conferme/parte N/` | 27 esercizi Python generati dal curriculum, uno per esercizio, più 12 test |
 | `tests/` | Suite Node (`node --test`) sul "core" estratto dall'HTML |
 | `tests/browser/` | Suite end-to-end con Playwright su un browser vero |
 | `tools/` | Script di manutenzione (codemod, formattazione, impronta di render) |
@@ -58,7 +58,7 @@ Non serve altro. Per lo sviluppo:
 
 ```bash
 npm install          # solo playwright e prettier, per i test
-npm test             # suite core — 80 test
+npm test             # suite core — 82 test
 npm run test:browser # suite end-to-end su browser reale — 37 test
 ```
 
@@ -77,7 +77,7 @@ Sono vincoli veri, verificati dai test a ogni ciclo — non buone intenzioni:
   un task allineato risulta fatto con zero minuti, e le metriche di ritmo restano oneste.
 - **Ogni operazione distruttiva è reversibile** e lo dichiara prima di eseguire.
 
-Versione corrente: `APP_VERSION = 3.8.0`, `SCHEMA_VERSION = 3`.
+Versione corrente: `APP_VERSION = 3.10.0`, `SCHEMA_VERSION = 3`.
 
 ## Come è stato costruito
 

@@ -69,9 +69,10 @@ test('offline: nessun modulo ES, fetch o risorsa runtime remota', () => {
 });
 
 test('artefatto autonomo: nessun riferimento a dipendenze di sviluppo', () => {
-  for (const forbidden of ['node_modules', 'require(', 'import ', '<script src=', '<link href=']) {
+  for (const forbidden of ['node_modules', 'require(', '<script src=', '<link href=']) {
     assert.equal(html.includes(forbidden), false, forbidden);
   }
+  assert.doesNotMatch(script, /^\s*import\s/m, 'JavaScript import');
 });
 
 test('nessuna riga del file supera 200 caratteri', () => {

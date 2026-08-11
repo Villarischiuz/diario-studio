@@ -270,7 +270,7 @@ test('7. import corrotto non muta lo storage; export contiene metadata', { timeo
     const chunks = [];
     for await (const chunk of stream) chunks.push(chunk);
     const payload = JSON.parse(Buffer.concat(chunks).toString('utf8'));
-    assert.equal(payload.meta.appVersion, '3.8.0');
+    assert.equal(payload.meta.appVersion, '3.10.0');
     assert.equal(payload.meta.schemaVersion, 3);
     assert.match(payload.meta.exportedAt, /^\d{4}-\d{2}-\d{2}T/);
     assertNoBrowserErrors(consoleErrors, pageErrors);
@@ -485,7 +485,7 @@ test('15. due anticipi consecutivi restano espliciti e annullabili', { timeout: 
   }
 });
 
-test('16. esercizi MOOC sono completi, persistenti e separati dagli extra', { timeout: 30_000 }, async () => {
+test('16. esercizi MOOC senza evidenza restano persistenti e separati dagli extra', { timeout: 30_000 }, async () => {
   const { context, page, consoleErrors, pageErrors } = await openApp();
   try {
     await page.getByRole('tab', { name: 'MOOC', exact: true }).click();
@@ -495,25 +495,22 @@ test('16. esercizi MOOC sono completi, persistenti e separati dagli extra', { ti
     assert.equal(await activePart.evaluate(details => details.open), true);
 
     let exercise = page.locator('[data-mooc-exercise="p1.consolidamento"]');
+    assert.equal(await page.locator('[data-mooc-evidence]').count(), 0);
+    assert.doesNotMatch(await exercise.innerText(), /Evidenza/);
     await exercise.locator('[data-mooc-status]').selectOption('done');
-    exercise = page.locator('[data-mooc-exercise="p1.consolidamento"]');
-    await exercise.locator('[data-mooc-evidence]').fill('D:/studio/fine-parte-1.py');
-    await exercise.locator('[data-mooc-evidence]').blur();
 
     await page.reload();
     await page.getByRole('tab', { name: 'MOOC', exact: true }).click();
     exercise = page.locator('[data-mooc-exercise="p1.consolidamento"]');
     assert.equal(await exercise.locator('[data-mooc-status]').inputValue(), 'done');
-    assert.equal(
-      await exercise.locator('[data-mooc-evidence]').inputValue(),
-      'D:/studio/fine-parte-1.py'
-    );
+    assert.equal(await page.locator('[data-mooc-evidence]').count(), 0);
     assert.match(await page.locator('#moocOverall').innerText(), /^1\/18 richiesti · 0\/9 facoltativi$/);
     assert.match(await activePart.locator('summary').innerText(), /1\/2 richiesti · 0\/1 facoltativo/);
 
     await page.getByRole('tab', { name: 'Settimana', exact: true }).click();
     assert.equal(await page.locator('#extraCard').isVisible(), true);
     assert.equal(await page.locator('#wkExtras > article').count(), 3);
+    assert.equal(await page.locator('#wkExtras [data-extra-evidence]').count(), 3);
     assert.match(await page.locator('#extraCard').innerText(), /Esercizi extra/);
     assertNoBrowserErrors(consoleErrors, pageErrors);
   } finally {
@@ -842,7 +839,7 @@ test('30. base file vuota nasconde i link Apri', { timeout: 30_000 }, async () =
     await page.getByRole('tab', { name: 'MOOC', exact: true }).click();
     assert.equal(await page.locator('[data-mooc-open-exercise]').count(), 0);
     assert.equal(await page.locator('[data-mooc-open-test]').count(), 0);
-    assert.equal(await page.locator('[data-mooc-test]').count(), 3);
+    assert.equal(await page.locator('[data-mooc-test]').count(), 12);
     assertNoBrowserErrors(consoleErrors, pageErrors);
   } finally {
     await context.close();

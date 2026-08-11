@@ -1,0 +1,80 @@
+{
+  "_nota": "Testi riscritti da Claude per il ciclo 11. Sostituiscono il solo campo `prompt` degli esercizi indicati, dentro MOOC_PARTS in diario-studio.html. Gli altri campi (constraints, success, future, signature, label, type, id) NON si toccano, salvo dove indicato in `_constraints` o `_success`.",
+  "_principi": [
+    "Autosufficiente: se rimanda a un esercizio precedente, quell'esercizio viene ridetto in una frase e viene indicato il file dove sta.",
+    "Dice il COSA, mai il COME: nessun algoritmo, nessuna struttura dati suggerita, nessun frammento di codice.",
+    "Le decisioni lasciate a chi studia sono dichiarate come tali, cosi' che una scelta aperta non sembri una specifica mancante.",
+    "Dice dove vive ogni responsabilita' quando la firma lo implica ma non lo enuncia.",
+    "Registro discorsivo, frasi intere, niente stenografia."
+  ],
+
+  "p3.consolidamento": {
+    "prompt": "Nella Parte 2 hai scritto un sorvegliante di temperatura — lo trovi in `conferme/parte 2/industriale.py`: legge una temperatura alla volta finché l'operatore scrive FINE, e segnala ALLARME se una lettura supera 85 °C oppure se due letture consecutive superano 75 °C. Ora lo riscrivi separando il calcolo dall'output, in tre funzioni. `celsius_a_kelvin` riceve una temperatura in gradi Celsius e restituisce la stessa temperatura in kelvin. `classifica_temperatura` riceve una sola temperatura e restituisce una stringa che dice in quale categoria cade: quali categorie esistano, e a quali soglie, lo decidi tu. `formatta_riga` riceve ciò che serve per comporre una riga di rapporto e la restituisce come stringa: quali parametri riceva lo decidi tu. Nessuna delle tre stampa — il print vive solo nel programma principale. Attenzione a dove finisce la regola dei due consecutivi: `classifica_temperatura` vede una temperatura per volta e non ricorda nulla di quelle prima, quindi quella regola non può stare dentro di lei. Il ciclo, l'input e la memoria delle letture precedenti restano nel programma principale."
+  },
+  "p3.industriale": {
+    "prompt": "Un sensore invia le sue letture come una sola stringa nel formato `M03;T;78.4`: codice macchina, grandezza misurata e valore, separati da punto e virgola. Scrivi `leggi_codice(codice)` che riceve una di queste stringhe e ne restituisce le tre parti separate. Quando la stringa non contiene esattamente tre campi, la funzione non deve restituire qualcosa che assomigli a un risultato valido: deve restituire un valore sentinella, cioè un valore che chi la chiama possa riconoscere come 'non ho potuto leggere' senza doverlo indovinare. Quale sia quel valore lo scegli tu, ma dichiaralo in un commento prima di scrivere la funzione. Tieni presente che il valore numerico ha lunghezze diverse da lettura a lettura — `78.4`, `100.25` — quindi la funzione non può appoggiarsi a posizioni fisse dei caratteri."
+  },
+  "p3.trappola": {
+    "prompt": "Prendi la `leggi_codice` che hai appena scritto e falla fallire di proposito, con tre ingressi: la stringa vuota, una stringa con due separatori di fila (quindi un campo vuoto in mezzo), e una stringa con spazi attorno ai campi. Per ognuno scrivi prima cosa credi che succeda, poi esegui e confronta. Quando trovi il caso che rompe davvero — quello in cui un indice esce dai limiti — riducilo alla stringa più corta che continua a produrre lo stesso errore. Quello che ti resta in mano alla fine è una riga sola che riproduce il difetto in un secondo: serve quella, non la descrizione a parole."
+  },
+
+  "p4.consolidamento": {
+    "prompt": "Hai una lista di misure numeriche. Ricostruisci da zero, senza guardare documentazione né soluzioni, quattro funzioni che ne estraggono i numeri fondamentali: `media` restituisce la media delle misure; `minimo` e `massimo` restituiscono la più piccola e la più grande; `conta_fuori_soglia` riceve anche una soglia minima e una massima e restituisce quante misure cadono fuori da quell'intervallo. Ognuna deve scorrere la lista con un for scritto da te: dentro le tue funzioni non usi `sum`, `min` e `max`. Li userai dopo, solo per confrontare i tuoi risultati con i loro. C'è una domanda che devi decidere prima di scrivere, invece di scoprirla per caso eseguendo: cosa restituiscono le tue funzioni quando la lista è vuota? Scrivilo in un commento, poi fa' in modo che il codice si comporti davvero così."
+  },
+  "p4.industriale": {
+    "prompt": "Un turno produce 24 campionamenti di temperatura, che tieni in una lista. Produci un rapporto stampato a colonne allineate, una riga per campione, che mostri il numero del campione, il valore misurato, di quanto quel valore si discosta dalla media del turno, e un marcatore visibile per i campioni fuori soglia. In fondo al rapporto due numeri: quanti campioni sono fuori soglia e che percentuale rappresentano sul totale. La soglia minima e la massima stanno in due variabili in cima al file, e nessun numero di soglia deve comparire dentro il ciclo: chi legge il programma deve poter cambiare i limiti in un punto solo. L'allineamento delle colonne si ottiene dichiarando la larghezza dei campi nelle f-string, non contando spazi a mano, e deve reggere anche quando un valore passa da due a tre cifre."
+  },
+  "p4.trappola": {
+    "prompt": "Scrivi un ciclo che scorre una lista di valori e, mentre la sta scorrendo, toglie da quella stessa lista i valori fuori scala. Prima di eseguirlo scrivi quali elementi ti aspetti di trovare alla fine. Poi eseguilo e guarda quali sono stati saltati. Poi riscrivi la stessa cosa in un secondo modo: invece di togliere dalla lista di partenza, costruisci una lista nuova con i soli valori che vuoi tenere. Su entrambe le versioni usa il debugger di VS Code della sezione 4.1, con un breakpoint dentro il ciclo, e annota indice e lunghezza della lista alle prime tre iterazioni. Servono i numeri che hai osservato, non le print."
+  },
+
+  "p5.consolidamento": {
+    "prompt": "Rappresenta un turno come un dizionario che associa a ogni codice macchina la lista delle letture di quella macchina. Scrivi `riepilogo(dati)` che riceve quel dizionario e restituisce un dizionario nuovo, che associa a ogni macchina una tupla con tre numeri: minimo, media e massimo delle sue letture. Due vincoli sul comportamento: la funzione non stampa nulla, e non modifica il dizionario che riceve — dopo averla chiamata i dati di partenza devono essere identici a prima, e questo va verificato, non dato per scontato. Due casi vanno decisi da te prima di scrivere: cosa restituisce il riepilogo per una macchina con una sola lettura, e cosa per una macchina senza nessuna lettura. Dichiarali in un commento."
+  },
+  "p5.industriale": {
+    "prompt": "Definisci una configurazione di soglie come dizionario e assegnala a tre macchine diverse. Poi cambia la soglia di una sola macchina e guarda cosa è successo alle altre due. Non correggere subito: prima osserva e scrivi cosa vedi, perché se correggi prima di aver visto il difetto l'esercizio non ha prodotto niente. Poi correggi, in modo che ogni macchina abbia la propria configurazione indipendente, e scrivi in due righe qual è la differenza fra assegnare e copiare. Resta un'ultima domanda a cui rispondere per iscritto: se dentro quel dizionario ci fossero altre liste o altri dizionari, la copia che hai usato basterebbe ancora?"
+  },
+  "p5.trappola": {
+    "prompt": "Costruisci una matrice di 3 turni per 4 macchine scrivendola in questo modo: `[[0] * 4] * 3`. Prima di eseguire, scrivi cosa ti aspetti che stampi la matrice intera dopo che hai scritto un valore in una sola cella. Poi esegui e confronta con la tua previsione. Poi ricostruisci la stessa matrice in modo che il comportamento sia quello che ti aspettavi, e dimostra la differenza stampando la matrice intera nei due casi. Alla fine devi saper dire quante liste esistono davvero in memoria nella prima versione e quante nella seconda."
+  },
+
+  "p6.consolidamento": {
+    "prompt": "Scrivi a mano un file `turno.csv` con una riga di intestazione e una ventina di righe di dati. Poi rifai il riepilogo che avevi scritto nella Parte 5 — quello che dà minimo, media e massimo per macchina, in `conferme/parte 5/consolidamento.py` — ma leggendo i dati dal file invece che da variabili scritte nel codice. In cima al programma documenta il formato che il file deve avere: quali colonne, in quale ordine, con quale separatore. È quel commento a rendere il programma usabile da qualcun altro. Due comportamenti sono richiesti: nessun percorso assoluto, quindi il programma deve funzionare anche se lo lanci da un'altra cartella; e se il file non c'è, chi lo usa deve leggere un messaggio comprensibile, non una traccia di errore di Python."
+  },
+  "p6.industriale": {
+    "prompt": "Elabora un log in cui circa una riga su dieci è rotta: un campo mancante, una virgola al posto del punto decimale, del testo dove è atteso un numero. Il programma non deve fermarsi mai. Alla fine produce due cose: il riepilogo calcolato sulle sole righe valide, e un file `scarti.txt` in cui, per ogni riga scartata, compaiono il numero di riga e il motivo dello scarto. Il criterio vero è che dal file degli scarti si capisca cosa non andava senza riaprire il log: se il motivo scritto è 'errore', quel file non serve a niente."
+  },
+  "p6.trappola": {
+    "prompt": "Due esperimenti sul programma della consegna precedente. Il primo: metti il try/except attorno all'intero ciclo invece che attorno alla singola riga, e conta quante righe valide non vengono più elaborate; poi restringilo alla singola riga e conta di nuovo. Servono i due numeri, non l'impressione. Il secondo: sostituisci il contatore degli scarti con una variabile globale modificata dentro una funzione, e poi mostra un caso concreto in cui il conteggio finale dipende dall'ordine in cui le funzioni vengono chiamate. Alla fine devi saper dire esattamente quante righe valide perde il try troppo largo, e perché la variabile globale rende il risultato inaffidabile."
+  },
+
+  "p7.consolidamento": {
+    "prompt": "Prendi il programma della Parte 6 e sposta le sue funzioni di lettura, validazione e aggregazione in un tuo modulo: un file separato che chiami `impianto.py`. Il programma principale deve ridursi a poche righe che, lette una dopo l'altra, raccontano il processo — leggi, valida, aggrega, presenta. Il modulo non stampa e non chiede input: quelle due cose restano nel programma principale. Il comando per avviare il programma resta identico a prima. Il criterio di riuscita non è tecnico ma di lettura: qualcuno che apre solo il file principale deve capire cosa fa il programma senza aprire il modulo."
+  },
+  "p7.industriale": {
+    "prompt": "Ogni misura porta con sé un istante. Assegna ogni misura al suo turno: il turno 1 va dalle 6 alle 14, il turno 2 dalle 14 alle 22, il turno 3 dalle 22 alle 6. I dati di prova li generi tu con `random`, fissando il seed, così che rieseguendo il programma si ottengano esattamente gli stessi dati e la prova sia ripetibile. Tre istanti vanno verificati esplicitamente, e per ognuno devi dichiarare prima di eseguire a quale turno appartiene: le 05:59:59, le 06:00:00 e una misura a cavallo di mezzanotte. Il turno 3 attraversa il cambio di data, ed è lì che si sbaglia."
+  },
+  "p7.trappola": {
+    "prompt": "Prendi tre cicli che hai già scritto nelle parti precedenti e riscrivili come comprensioni di lista. Poi lasciali stare: rileggili il giorno dopo, non subito, perché il punto dell'esercizio è la distanza. Alla rilettura tieni solo le comprensioni che risultano più chiare dell'originale, e per ognuna che scarti scrivi in una riga perché. Quello che deve restarti alla fine è una regola tua, scritta, su quando una comprensione aiuta a leggere e quando invece nasconde quello che il codice fa."
+  },
+
+  "p8.consolidamento": {
+    "prompt": "Modella due concetti come classi. `Misura` ha un valore, un'unità di misura e un istante. `Sensore` ha un codice, l'unità che si aspetta di ricevere, e l'elenco delle misure raccolte. Un sensore che lavora in gradi non deve accettare una misura espressa in bar: quando l'unità non corrisponde, la misura viene rifiutata. Come avvenga il rifiuto lo decidi tu — sollevare un errore, oppure restituire un esito che chi chiama può controllare — ma la scelta va scritta in un commento insieme al motivo. Aggiungi infine a `Sensore` un `__str__` che produca una riga di report leggibile: il criterio è che tu possa incollarla in un rapporto senza doverla riscrivere."
+  },
+  "p8.industriale": {
+    "prompt": "Modella `OrdineDiLavoro` con quantità prevista, quantità prodotta e stato di avanzamento. Lo stato può cambiare solo attraverso un metodo dell'oggetto, mai scrivendo l'attributo dall'esterno. Crea due ordini e scrivi una prova automatica — che si esegue e dice da sola se è andata bene o male — la quale dimostri che far avanzare uno dei due non tocca l'altro. Poi rifai il rapporto della Parte 4, quello a colonne allineate con i fuori soglia che trovi in `conferme/parte 4/industriale.py`, partendo però da oggetti invece che da liste parallele. Il rapporto finale deve risultare identico a quello di allora: è quello a dirti che nel passaggio non hai perso niente."
+  },
+  "p8.trappola": {
+    "prompt": "Definisci `Sensore` scrivendo il costruttore esattamente così: `def __init__(self, codice, misure=[])`. Prima di eseguire, scrivi cosa ti aspetti che accada quando crei due sensori distinti, aggiungi una misura a uno solo dei due e poi stampi le misure di entrambi. Poi esegui e confronta con la tua previsione. Alla fine devi saper dire in quale momento esatto quella lista viene creata, e perché ne esiste una sola per tutti gli oggetti. Poi correggi, in modo che i due sensori restino separati."
+  },
+
+  "p9.consolidamento": {
+    "prompt": "Riprendi il `Sensore` della Parte 8 e rendine interni i dati, esponendo all'esterno solo ciò che serve davvero a chi lo usa. Due comportamenti sono richiesti. Il primo: una misura fuori dal fondo scala del sensore non deve poter entrare nell'oggetto per nessuna via raggiungibile dall'esterno. Il secondo: chi chiede al sensore le sue misure riceve una copia, non la lista originale. Sul secondo scrivi una prova che lo dimostri — prendi ciò che il sensore restituisce, modificalo, e verifica che il sensore non sia cambiato. Il criterio di riuscita è severo: dall'esterno non deve esistere nessun modo di mettere il sensore in uno stato impossibile senza andare a modificare il codice della classe."
+  },
+  "p9.industriale": {
+    "prompt": "Componi tre livelli: una `Linea` contiene macchine, e ogni macchina contiene sensori. Calcola la disponibilità della linea partendo dagli oggetti. Prima di scrivere il calcolo, scrivi la definizione che stai usando: cosa conti come tempo di fermo e cosa come tempo pianificato. Senza quella definizione il numero che esce non significa niente, ed è la parte dell'esercizio che conta di più. Aggiungi poi un conteggio, tenuto con un attributo di classe, di quante misure sono state create in tutto il programma: non per singola linea, ma complessivamente. Infine dimostra con una prova che due linee diverse non si scambiano dati."
+  },
+  "p9.trappola": {
+    "prompt": "Crea una lista di macchine e passa la stessa lista a due `Linea` diverse. Modifica le macchine di una delle due e osserva cosa è successo all'altra. Poi ridisegna l'interfaccia della classe in modo che quell'errore non sia più possibile. Il vincolo che rende l'esercizio difficile è che la correzione deve stare dentro la classe: se la tua soluzione è 'chi la usa deve ricordarsi di passare una copia', non è una soluzione, è una nota nella documentazione che qualcuno prima o poi non leggerà. Alla fine non deve esistere un uso ragionevole della tua interfaccia che produca la condivisione accidentale."
+  }
+}

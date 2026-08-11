@@ -679,3 +679,161 @@ l'uso previsto, cioè restare visibile sopra VS Code — poteva essere confermat
 Resta aperta la riserva sulle notifiche di fine blocco, che vivono ancora nel documento principale.
 Si saprà se è un problema vero solo quando avrà usato il timer abbastanza da farsi sfuggire la fine
 di un blocco.
+
+## Sessione 2026-08-11 (6) — ciclo 10: tracce MOOC discorsive e via l’evidenza
+
+### Fatto
+
+Riscritte le **21 tracce** degli esercizi delle Parti 3–9 — consolidamento, scenario industriale e
+trappola — partendo dai testi preparati in `.ai-handoff/tracce-nuove.json`. Le nuove richieste sono
+autosufficienti e spiegano il risultato da ottenere senza suggerire algoritmi o soluzioni. Un test
+nuovo confronta ora i 21 prompt carattere per carattere con il testo normativo: non basta più che
+siano semplicemente non vuoti.
+
+Dalle sole card degli esercizi MOOC è stato tolto il campo «Evidenza» e il relativo listener. Stato,
+allegato, link VS Code e test Python restano. Le card «Esercizi extra» conservano invece «Prova o
+nota» e la sua persistenza, come prima.
+
+`evidence` non è stato rimosso dallo stato: i backup v3 esistenti continuano a importarlo ed
+esportarlo. `SCHEMA_VERSION` resta **3** e nessun normalizzatore o percorso di migrazione è cambiato.
+`APP_VERSION` 3.8.0 → **3.9.0**.
+
+### Verifica
+
+- baseline: core **80/80**, browser **37/37**;
+- finale: core **81/81**, browser **37/37**;
+- tutti e 21 i prompt coincidono con il JSON (`mismatch=0`);
+- confronto con HEAD: nei 21 esercizi è cambiato soltanto `prompt`; Parti 1–2 identiche;
+- zero righe oltre 200 caratteri nei cinque file tracciati del ciclo;
+- curriculum invariato: 58 settimane, 398,5 ore, 145 task, 144 fonti; 9 parti e 27 esercizi MOOC;
+- sonda Playwright sulla traccia più lunga a 335 px: nessun overflow orizzontale e nessun errore
+  console. La skill prescriveva Playwright Python, ma il pacchetto Python non era installato: usata
+  la dipendenza Playwright Node già normativa per questo repository.
+- copia operativa `D:\Desktop\diario-studio.html` riallineata da 3.8.0 a 3.9.0; hash SHA-256
+  identico al file del repository.
+
+### Preservato
+
+Le modifiche utente in `conferme/parte 2/industriale.py` e
+`conferme/parte 3/consolidamento.py` non sono state toccate. Il `git diff --check` globale continua
+a segnalare due spazi finali dentro quei file; il controllo limitato ai file del ciclo 10 è pulito.
+
+### Revisione indipendente (Claude, stessa sessione)
+
+Verificati i file sul disco, non il report. Confermati tutti e otto i criteri: 21 `prompt` cambiati e
+nient'altro nei 27 esercizi, Parti 1-2 identiche, rimozione evidenza limitata alle card MOOC,
+roundtrip `exportPayload` -> `normalizeV3` di un backup con evidenza integro e senza warning, schema
+3, nessuna risorsa remota aggiunta (171 = 171 rispetto a HEAD), suite **81/81** e **37/37**, copia su
+Desktop con SHA-256 identico.
+
+**Un difetto trovato e corretto.** Il nuovo test leggeva `.ai-handoff/tracce-nuove.json`, ma
+`.gitignore` esclude `.ai-handoff/` per intero: il file non era tracciato. Su un clone pulito
+`npm test` sarebbe fallito, e la convenzione di archiviare i cicli chiusi conservando i soli `.md`
+avrebbe rotto il test al ciclo successivo. Dimostrato spostando il file: 19 pass, 1 fail.
+
+Il testo normativo e' contenuto didattico permanente, non un artefatto di handoff: spostato in
+`tests/fixtures/tracce-mooc.json`, ora sotto controllo di versione, e la copia in `.ai-handoff/`
+eliminata. Con il file di handoff assente la suite resta **81/81**: la dipendenza e' recisa.
+
+## Sessione 2026-08-11 (7) — test Python per gli esercizi MOOC
+
+### Il perimetro reale, diverso da quello ipotizzato
+
+L'idea di partenza era "scrivere i test per i 24 esercizi scoperti". Verificando tutti e 27 gli
+esercizi si e' visto che non regge: **testabili sono solo quelli con un contratto di funzione o di
+classe esplicito**. Gli altri non sono testabili per costruzione, non per trascuratezza — la p4
+trappola consegna indice e `len` osservati col debugger, la p5 trappola la differenza fra due
+matrici, la p7 trappola una regola scritta il giorno dopo. Automatizzarli li distruggerebbe. I tre
+test che esistevano gia' erano esattamente i tre esercizi con un contratto.
+
+### Fatto
+
+Scritti **9 test nuovi**, uno per ogni esercizio con contratto ancora scoperto:
+
+| file | verifica centrale |
+|---|---|
+| `conferme/parte 5/test_p5_consolidamento.py` | `riepilogo` non muta il dizionario ricevuto |
+| `conferme/parte 7/test_p7_consolidamento.py` | `impianto.py` non stampa e non chiede input |
+| `conferme/parte 7/test_p7_industriale.py` | il turno 3 scavalca la mezzanotte |
+| `conferme/parte 8/test_p8_consolidamento.py` | una misura in bar non entra in un sensore in gradi |
+| `conferme/parte 8/test_p8_industriale.py` | lo stato non si riscrive da fuori; due ordini indipendenti |
+| `conferme/parte 8/test_p8_trappola.py` | il default mutabile non condivide piu' la lista |
+| `conferme/parte 9/test_p9_consolidamento.py` | il sensore restituisce una copia, non la lista viva |
+| `conferme/parte 9/test_p9_industriale.py` | contatore di classe e indipendenza fra linee |
+| `conferme/parte 9/test_p9_trappola.py` | la classe si difende da sola dalla lista condivisa |
+
+Le tracce lasciano libera la progettazione, quindi i test **scoprono** i nomi invece di imporli:
+sinonimi per i parametri, ricerca del metodo di aggiunta per verbo, costruzione a tentativi dalla
+forma piu' ricca alla piu' povera. Dove non riescono a raggiungere qualcosa lo dichiarano e saltano
+il controllo, invece di dare FAIL su cio' che non hanno potuto misurare. Le scelte libere — come
+avviene un rifiuto, dove cadono le soglie — vengono mostrate, non giudicate.
+
+### Verifica
+
+Ogni test e' stato eseguito contro **una soluzione corretta e una sbagliata di proposito**, e per
+p8 consolidamento anche contro due varianti corrette con nomi completamente diversi
+(`registra`/`letture` invece di `aggiungi`/`misure`): riconosciute entrambe. Tutti verdi sul caso
+buono, tutti rossi con exit 1 sul caso sbagliato, con il difetto nominato nel messaggio.
+
+Due difetti nei test sono emersi durante questa verifica e sono stati corretti: in p9 consolidamento
+un controllo teneva il *riferimento* alla lista invece della lunghezza, e confrontava l'oggetto con
+se stesso senza mai fallire; in p8 industriale la sonda di scrittura lasciava la sentinella
+nell'oggetto e sporcava i controlli successivi.
+
+`npm test` resta **81/81**. Nessun file dell'utente in `conferme/` e' stato toccato: i nove file
+sono aggiunte nuove.
+
+### Non fatto, di proposito
+
+I test non sono ancora nel campo `test` di `MOOC_PARTS`, quindi il pulsante «Scarica il test» non li
+offre. Quella e' una modifica a `diario-studio.html` e passa dal ciclo Codex, non a mano.
+
+## Sessione 2026-08-11 (8) — ciclo 11: dodici test Python nel modello
+
+### Fatto
+
+Portati sotto `tests/fixtures/mooc-tests/` i dodici sorgenti normativi: i tre già presenti in
+`.ai-handoff/tests-python/` e i nove test delle Parti 5, 7, 8 e 9. Le copie operative in
+`conferme/` sono rimaste intatte. Tutte le copie hanno lo stesso SHA-256 dell'origine.
+
+Aggiunti `signature` e `test` ai nove esercizi con contratto ancora scoperti. Il modello passa da
+3 a **12 esercizi con test**; gli altri 15 restano deliberatamente senza contratto automatico. Gli
+array sono stati generati leggendo i file, non ricopiando il Python a mano.
+
+La suite ora legge le fixture tracciabili, verifica l'elenco chiuso dei dodici ID e ricompila tutti
+i sorgenti con `py_compile` in una directory temporanea fuori dal repository. `APP_VERSION` passa
+da 3.9.0 a **3.10.0**; `SCHEMA_VERSION` resta 3. README e asserzioni di versione sono allineati.
+
+### Verifica
+
+- baseline: core **81/81**, browser **37/37**;
+- finale: core **82/82**, browser **37/37**;
+- ricomposizione identica byte per byte: **12/12**;
+- esecuzione `python <test> file_inesistente.py` fuori repository: 12/12 con exit 1 o 2, nessun
+  `SyntaxError` o `IndentationError`;
+- `unità` e `disponibilità` presenti esattamente nei due sorgenti previsti;
+- curriculum invariato: 58 settimane, 398,5 ore, 145 task, 144 fonti; 9 parti e 27 esercizi MOOC;
+- hash dell'intero albero `conferme/` invariato rispetto alla baseline del ciclo;
+- `git check-ignore` conferma che `tests/fixtures/mooc-tests/` non è ignorata;
+- zero righe oltre 200 caratteri nei file del ciclo e `git diff --check` pulito sul perimetro.
+
+### Correzioni emerse verificando il repository
+
+I dodici file normativi terminano con LF. Per conservarli byte per byte, l'array mantiene quindi
+un ultimo elemento vuoto: la frase del piano «senza terminatore finale» non descriveva i file reali.
+
+Il controllo statico vietava la sottostringa generica `import ` in tutto l'HTML. Con test Python
+incorporati produceva un falso positivo; ora vieta una vera istruzione `import` JavaScript, mentre
+i controlli separati continuano a proibire moduli ES e risorse runtime remote.
+
+Il criterio globale delle righe entro 200 caratteri era già falso a HEAD: 132 righe lunghe vivono
+in due backup storici e due strumenti invariati. Non sono state riscritte fuori scope; il limite è
+stato verificato sui file del ciclo. Anche la sessione precedente dice «8 test nuovi», ma la tabella,
+il filesystem e la richiesta ne contano correttamente nove.
+
+### Preservato
+
+Nessun file dentro `conferme/` è stato modificato o spostato. Il suo hash aggregato resta
+`722fb5967a115967a917ae2e5b23ec63abbe368ca5a2157d194a213eef9d6610`. Il `git diff --check`
+globale continua a segnalare soltanto gli spazi finali già presenti nelle due soluzioni dell'utente.
+Nessun file in `.ai-handoff/` è stato cancellato. Nessun commit, stage, stash, reset o checkout.
