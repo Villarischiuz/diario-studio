@@ -136,6 +136,12 @@ ul.tasks li.done .tt{text-decoration:line-through;color:var(--fg3)}
 .timer{display:flex;align-items:center;gap:1rem;flex-wrap:wrap}
 .tclock{font-family:var(--mono);font-size:2.6rem;font-variant-numeric:tabular-nums;letter-spacing:-.03em;line-height:1}
 .tclock.pausa{color:var(--acc2)}
+body.timer-pip{padding:1rem;min-width:0}
+body.timer-pip #timerStaccabile{display:grid;gap:.9rem;width:100%}
+body.timer-pip .timer{align-items:stretch;flex-direction:column}
+body.timer-pip .tclock{font-size:3rem}
+body.timer-pip .timer>.row{align-items:stretch;display:grid;width:100%}
+body.timer-pip .timer>.row .btn{width:100%}
 
 /* ---------- calendario ---------- */
 .weeks{display:grid;grid-template-columns:repeat(auto-fill,minmax(46px,1fr));gap:5px}
@@ -338,22 +344,26 @@ legend{font-weight:600;padding:0 .3rem}
   </div>
 
   <div class="card" id="cardTimer">
-    <div class="timer">
-      <div>
-        <div class="tclock" id="clock" aria-hidden="true">50:00</div>
-        <div class="small muted" id="clockLbl">blocco di lavoro</div>
+    <div id="timerStaccabile">
+      <div class="timer">
+        <div>
+          <div class="tclock" id="clock" aria-hidden="true">50:00</div>
+          <div class="small muted" id="clockLbl">blocco di lavoro</div>
+        </div>
+        <div style="flex:1;min-width:200px">
+          <div class="small muted">Attività in corso</div>
+          <div id="taskAttivo" style="font-size:.92rem">Nessuna — selezionala dal piano qui sotto</div>
+        </div>
+        <div class="row">
+          <button class="btn primary" id="btnStart">Avvia</button>
+          <button class="btn" id="btnStop">Ferma</button>
+          <button class="btn ghost" id="btnReset" aria-label="Reimposta il timer">↺</button>
+          <button class="btn ghost" id="btnPip" hidden title="Stacca il timer in una finestra sempre in primo piano" aria-label="Stacca il timer in una finestra sempre in primo piano">Stacca</button>
+        </div>
       </div>
-      <div style="flex:1;min-width:200px">
-        <div class="small muted">Attività in corso</div>
-        <div id="taskAttivo" style="font-size:.92rem">Nessuna — selezionala dal piano qui sotto</div>
-      </div>
-      <div class="row">
-        <button class="btn primary" id="btnStart">Avvia</button>
-        <button class="btn" id="btnStop">Ferma</button>
-        <button class="btn ghost" id="btnReset" aria-label="Reimposta il timer">↺</button>
-      </div>
+      <div class="bar thin" style="margin-top:.8rem"><i id="barTimer" style="width:0"></i></div>
     </div>
-    <div class="bar thin" style="margin-top:.8rem"><i id="barTimer" style="width:0"></i></div>
+    <p class="small muted" id="timerPipPlaceholder" hidden>Il timer è nella finestra staccata.</p>
     <div class="sr-only" id="timerLive" role="status" aria-live="polite"></div>
     <p class="small muted" style="margin-top:.5rem" id="timerHint">
       Scelta progettuale: un blocco è associato a una sola attività, così il cambio resta esplicito.
@@ -5732,7 +5742,7 @@ const PRINCIPI = [
   },
 ];
 
-const APP_VERSION = "3.6.1",
+const APP_VERSION = "3.7.0",
   SCHEMA_VERSION = 3,
   PERSIST_MS = 45000,
   MAX_TASK_MINUTES = 6000,
@@ -9032,11 +9042,11 @@ ${hm(pr.trackedMinutes)} registrati su \
 ${hm(pr.estimatedMinutes)} stimati`;
   if (attivo) {
     const t = normalizeTask(weekByNumber(attivo.n).tasks[attivo.i]);
-    $("#taskAttivo").innerHTML =
+    TIMER_EL.taskAttivo.innerHTML =
       `<b>\
 ${esc(t.title)}</b> · \
 ${statusBadge(ensureTask(attivo.n, attivo.i).status)}`;
-  } else $("#taskAttivo").textContent = "Nessuna — selezionala dal piano";
+  } else TIMER_EL.taskAttivo.textContent = "Nessuna — selezionala dal piano";
   const d = S.diario[o] || {};
   $("#dCostr").value = d.costr || "";
   $("#dBlocc").value = d.blocc || "";
@@ -10036,6 +10046,24 @@ let timerSession = null,
   timerMode = "work",
   timerInterval = null,
   lastPersistAt = 0;
+const TIMER_EL = {};
+const PIP_OK = "documentPictureInPicture" in window;
+let timerPipWindow = null;
+function initTimerEls() {
+  for (const id of [
+    "clock",
+    "clockLbl",
+    "barTimer",
+    "btnStart",
+    "timerLive",
+    "taskAttivo",
+    "btnPip",
+    "timerStaccabile",
+    "timerPipPlaceholder",
+    "cardTimer",
+  ])
+    TIMER_EL[id] = $("#" + id);
+}
 function timerDuration() {
   return timerMode === "work" ? S.blocco : S.pausa;
 }
@@ -10043,7 +10071,7 @@ function timerElapsed(now = Date.now()) {
   return elapsedSessionSeconds(timerSession, now, timerDuration());
 }
 function announceTimer(s) {
-  $("#timerLive").textContent = s;
+  TIMER_EL.timerLive.textContent = s;
 }
 function persistSession(now = Date.now(), force = false) {
   if (!timerSession || timerSession.mode !== "work") return;
@@ -10068,20 +10096,70 @@ function drawTimer() {
   const elapsed = timerElapsed(),
     total = timerDuration() * 60,
     rest = Math.max(0, total - elapsed);
-  $("#clock").textContent =
+  TIMER_EL.clock.textContent =
     String(Math.floor(rest / 60)).padStart(2, "0") +
     ":" +
     String(rest % 60).padStart(2, "0");
-  $("#clock").classList.toggle("pausa", timerMode === "break");
-  $("#clockLbl").textContent =
+  TIMER_EL.clock.classList.toggle("pausa", timerMode === "break");
+  TIMER_EL.clockLbl.textContent =
     timerMode === "break" ? "pausa" : "blocco di lavoro";
-  $("#barTimer").style.width =
+  TIMER_EL.barTimer.style.width =
     (total ? (elapsed / total) * 100 : 0).toFixed(1) + "%";
-  $("#btnStart").textContent = timerRunning
+  TIMER_EL.btnStart.textContent = timerRunning
     ? "Pausa"
     : timerSession && timerSession.pausedAt
       ? "Riprendi"
       : "Avvia";
+}
+function aggiornaBottonePip(staccato) {
+  TIMER_EL.btnPip.textContent = staccato ? "Riporta" : "Stacca";
+  const label = staccato
+    ? "Riporta il timer nella pagina"
+    : "Stacca il timer in una finestra sempre in primo piano";
+  TIMER_EL.btnPip.title = label;
+  TIMER_EL.btnPip.setAttribute("aria-label", label);
+}
+function ripristinaTimerStaccato() {
+  if (TIMER_EL.timerStaccabile.parentNode !== TIMER_EL.cardTimer)
+    TIMER_EL.cardTimer.insertBefore(
+      TIMER_EL.timerStaccabile,
+      TIMER_EL.timerPipPlaceholder,
+    );
+  TIMER_EL.timerPipPlaceholder.hidden = true;
+  timerPipWindow = null;
+  aggiornaBottonePip(false);
+  drawTimer();
+}
+function chiudiTimerStaccato() {
+  if (timerPipWindow && !timerPipWindow.closed) timerPipWindow.close();
+}
+async function apriTimerStaccato() {
+  if (!PIP_OK) return;
+  if (timerPipWindow && !timerPipWindow.closed) {
+    chiudiTimerStaccato();
+    return;
+  }
+  try {
+    const pip = await window.documentPictureInPicture.requestWindow({
+      width: 360,
+      height: 430,
+    });
+    timerPipWindow = pip;
+    pip.document.title = "Timer di studio";
+    const theme = document.documentElement.getAttribute("data-theme");
+    if (theme) pip.document.documentElement.setAttribute("data-theme", theme);
+    for (const style of document.querySelectorAll("style"))
+      pip.document.head.appendChild(style.cloneNode(true));
+    pip.document.body.className = "timer-pip";
+    pip.addEventListener("pagehide", ripristinaTimerStaccato, { once: true });
+    pip.document.body.appendChild(TIMER_EL.timerStaccabile);
+    TIMER_EL.timerPipPlaceholder.hidden = false;
+    aggiornaBottonePip(true);
+    drawTimer();
+  } catch (_) {
+    timerPipWindow = null;
+    toast("Impossibile staccare il timer.");
+  }
 }
 function tick() {
   if (!timerRunning) return;
@@ -10098,7 +10176,7 @@ function tick() {
         ? "Blocco concluso; pausa pronta."
         : "Pausa finita; blocco di lavoro pronto.",
     );
-    toast($("#timerLive").textContent);
+    toast(TIMER_EL.timerLive.textContent);
     drawTimer();
     renderHeaderAnd("oggi");
     return;
@@ -10241,6 +10319,7 @@ function applyRevision() {
 $("#btnStart").addEventListener("click", startPauseTimer);
 $("#btnStop").addEventListener("click", stopTimer);
 $("#btnReset").addEventListener("click", resetTimer);
+$("#btnPip").addEventListener("click", apriTimerStaccato);
 $("#btnSalvaDiario").addEventListener("click", () => {
   const o = todayIso();
   S.diario[o] = {
@@ -10560,6 +10639,8 @@ window.addEventListener("beforeunload", () => persistSession(Date.now(), true));
 setupTabs();
 if (!S.wkView) S.wkView = activeWeekNumber();
 applyTheme();
+initTimerEls();
+TIMER_EL.btnPip.hidden = !PIP_OK;
 drawTimer();
 renderTutto();
 vaiA("oggi");

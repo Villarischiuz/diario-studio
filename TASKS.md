@@ -512,3 +512,68 @@ era ancora stato seguito.
 
 Nessuna infrastruttura aggiunta. Il progetto resta file singolo, offline, senza dipendenze runtime:
 i vincoli sono deliberati e ora sono scritti dove un'AI li legge prima di proporre di violarli.
+
+## Sessione 2026-08-11 (3) — ciclo 8: timer staccabile in finestra PiP
+
+### Il problema, e perché non era quello che sembrava
+
+Il timer non veniva mai usato. Verificando il codice prima di pianificare è emerso che **non perdeva
+tempo**: `timerElapsed(now = Date.now())` calcola da timestamp, non conta i tick, e persiste ogni 45 s
+più su `pagehide`, `beforeunload` e tab nascosta. Minimizzare la finestra non costava minuti. Il
+problema era solo che il timer spariva dietro VS Code e ci si dimenticava che stesse girando.
+
+Prima di proporre soluzioni ho **provato** le API su `file://` con Playwright, invece di fidarmi:
+Document PiP e Media Session risultano entrambe disponibili e funzionanti, `file://` è contesto
+sicuro, e la finestra PiP si apre anche in headless — quindi la feature è testabile dalla suite.
+L'utente ha scelto la sola PiP; la Media Session resta un possibile ciclo futuro.
+
+### Fatto
+
+Bottone «Stacca» che **sposta** il nodo `#timerStaccabile` dentro una finestra Document
+Picture-in-Picture sempre in primo piano, e lo riporta al suo posto alla chiusura. Stesso DOM, stessi
+listener, stessa `drawTimer()`: nessuna logica duplicata.
+
+L'ostacolo tecnico vero, trovato leggendo: `$` (riga 8347) interroga solo `document`, quindi appena
+il nodo migra ogni `$("#clock")` smette di trovarlo. Risolto con un registro di riferimenti presi al
+boot, non toccando `$` in generale.
+
+`APP_VERSION` 3.6.1 → **3.7.0**. Suite browser 30 → **35** test; core resta 78.
+
+### Fase 3 — revisione: APPROVATO, con un buco chiuso da me
+
+Il criterio di accettazione 7 (senza l'API il bottone resta nascosto) era stato verificato da Codex
+con una **sonda manuale**, non con un test: una sonda che gira una volta non protegge dalle
+regressioni. Aggiunta l'opzione `senzaPip` a `openApp()` e il **test 35**, che verifica anche che il
+timer resti pienamente usabile dalla pagina.
+
+Verifiche mie, non del report: `setInterval(` **1** sola occorrenza (nessun secondo orologio); il nodo
+torna alla **posizione esatta** fra i fratelli; lo stile clonato è davvero **applicato** nella PiP
+(font calcolato 48px, non solo un `<style>` presente); i listener sopravvivono a **tre** migrazioni.
+
+Un mio controllo è risultato FAIL ed **era sbagliato il mio script**: avevo cliccato «Avvia» senza
+selezionare un'attività, e senza attività il timer non parte per progetto.
+
+Due deviazioni di Codex dal piano, **entrambe corrette, entrambe colpa del piano**:
+il README andava riallineato (la sezione 4 lo escludeva, contraddicendo una lezione già scritta in
+questo file), e `renderOggi()` interrogava `#taskAttivo` con `$` — nodo che migra, quindi `null` a
+PiP aperta. Il piano era incompleto, Codex l'ha visto leggendo il codice.
+
+Dettaglio in `.ai-handoff/CLAUDE_REVIEW.md`.
+
+### Riserva registrata, non corretta
+
+A blocco concluso `toast()` e `#timerLive` restano nel documento principale: con la PiP aperta e
+l'utente in VS Code, l'avviso compare in una finestra che non sta guardando. Non è muto — nella PiP
+l'orologio si azzera e l'etichetta passa a «pausa» — ma è più debole. È il buco che la Media Session
+chiuderebbe: da valutare se all'uso reale la fine del blocco passa inosservata.
+
+### Prossimo: ciclo 9 — le trappole diventano facoltative
+
+Richiesta dell'utente. Oggi non esiste alcun cancello: la trappola è "obbligatoria" solo perché
+`moocPartProgress` conta `totale = 3` per parte, quindi una parte resta **2/3** e non legge mai come
+chiusa, e perché una regola di «cosa faccio adesso» parla dei «tre esercizi di fine parte».
+
+Da fare: **9 trappole** (una per parte) da richieste a facoltative, conteggi separati in **18
+richiesti + 9 facoltativi** invece di 27 secchi, trappola comunque visibile e spuntabile — l'utente
+le farà lo stesso — e testo della regola adeguato. Il test `mooc-parts.test.cjs` assere la forma
+esatta di `moocPartProgress`: quel letterale andrà adeguato e dichiarato.

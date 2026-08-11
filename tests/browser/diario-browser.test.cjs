@@ -15,7 +15,7 @@ test.after(async () => {
   await browser.close();
 });
 
-async function openApp({ reducedMotion = 'no-preference', trackStorage = false } = {}) {
+async function openApp({ reducedMotion = 'no-preference', trackStorage = false, senzaPip = false } = {}) {
   const context = await browser.newContext({ reducedMotion, acceptDownloads: true });
   const page = await context.newPage();
   const consoleErrors = [];
@@ -40,6 +40,8 @@ async function openApp({ reducedMotion = 'no-preference', trackStorage = false }
       Storage.prototype.__diarioTestWrapped = true;
     }
   }, { shouldTrackStorage: trackStorage });
+  // simula un browser senza Document PiP (Firefox, Safari) prima del boot dell'app
+  if (senzaPip) await page.addInitScript(() => { delete window.documentPictureInPicture; });
   await page.goto(APP_URL);
   await page.waitForLoadState('networkidle');
   return { context, page, consoleErrors, pageErrors };
@@ -268,7 +270,7 @@ test('7. import corrotto non muta lo storage; export contiene metadata', { timeo
     const chunks = [];
     for await (const chunk of stream) chunks.push(chunk);
     const payload = JSON.parse(Buffer.concat(chunks).toString('utf8'));
-    assert.equal(payload.meta.appVersion, '3.6.1');
+    assert.equal(payload.meta.appVersion, '3.7.0');
     assert.equal(payload.meta.schemaVersion, 3);
     assert.match(payload.meta.exportedAt, /^\d{4}-\d{2}-\d{2}T/);
     assertNoBrowserErrors(consoleErrors, pageErrors);
@@ -841,6 +843,138 @@ test('30. base file vuota nasconde i link Apri', { timeout: 30_000 }, async () =
     assert.equal(await page.locator('[data-mooc-open-exercise]').count(), 0);
     assert.equal(await page.locator('[data-mooc-open-test]').count(), 0);
     assert.equal(await page.locator('[data-mooc-test]').count(), 3);
+    assertNoBrowserErrors(consoleErrors, pageErrors);
+  } finally {
+    await context.close();
+  }
+});
+
+test('31. Stacca apre la finestra PiP e sposta il timer', { timeout: 30_000 }, async () => {
+  const { context, page, consoleErrors, pageErrors } = await openApp();
+  try {
+    assert.equal(await page.locator('#btnPip').isVisible(), true);
+    await page.locator('#btnPip').click();
+    await page.waitForFunction(() =>
+      documentPictureInPicture.window?.document.getElementById('timerStaccabile'));
+    const placement = await page.evaluate(() => ({
+      inPip: Boolean(documentPictureInPicture.window.document.getElementById('timerStaccabile')),
+      inCard: document.getElementById('cardTimer').contains(document.getElementById('timerStaccabile')),
+      styleCount: documentPictureInPicture.window.document.querySelectorAll('style').length
+    }));
+    assert.equal(placement.inPip, true);
+    assert.equal(placement.inCard, false);
+    assert.equal(placement.styleCount, 1);
+    assert.equal(await page.locator('#timerPipPlaceholder').isVisible(), true);
+    await page.evaluate(() => documentPictureInPicture.window.close());
+    await page.waitForFunction(() => document.getElementById('cardTimer').contains(
+      document.getElementById('timerStaccabile')));
+    assertNoBrowserErrors(consoleErrors, pageErrors);
+  } finally {
+    await context.close();
+  }
+});
+
+test('32. i comandi nella PiP pilotano il timer vero', { timeout: 30_000 }, async () => {
+  const { context, page, consoleErrors, pageErrors } = await openApp();
+  try {
+    await page.locator('#pianoOggi > li').first().getByRole('button', { name: /^Lavora su / }).click();
+    await page.locator('#btnPip').click();
+    await page.waitForFunction(() =>
+      documentPictureInPicture.window?.document.getElementById('btnStart'));
+    await page.evaluate(() =>
+      documentPictureInPicture.window.document.getElementById('btnStart').click());
+    await page.waitForFunction(() =>
+      documentPictureInPicture.window.document.getElementById('btnStart').textContent === 'Pausa');
+    const pipState = await page.evaluate(() => {
+      const pipDocument = documentPictureInPicture.window.document;
+      return {
+        button: pipDocument.getElementById('btnStart').textContent,
+        task: pipDocument.getElementById('taskAttivo').textContent.trim()
+      };
+    });
+    assert.equal(pipState.button, 'Pausa');
+    assert.notEqual(pipState.task, 'Nessuna — selezionala dal piano');
+    await page.evaluate(() =>
+      documentPictureInPicture.window.document.getElementById('btnStop').click());
+    await page.evaluate(() =>
+      documentPictureInPicture.window.document.getElementById('btnPip').click());
+    await page.waitForFunction(() => document.getElementById('cardTimer').contains(
+      document.getElementById('timerStaccabile')));
+    assertNoBrowserErrors(consoleErrors, pageErrors);
+  } finally {
+    await context.close();
+  }
+});
+
+test('33. chiudere la PiP riporta un timer ancora funzionante', { timeout: 30_000 }, async () => {
+  const { context, page, consoleErrors, pageErrors } = await openApp();
+  try {
+    await page.locator('#pianoOggi > li').first().getByRole('button', { name: /^Lavora su / }).click();
+    await page.locator('#btnStart').click();
+    await page.locator('#btnPip').click();
+    await page.waitForFunction(() =>
+      documentPictureInPicture.window?.document.getElementById('timerStaccabile'));
+    await page.evaluate(() => documentPictureInPicture.window.close());
+    await page.waitForFunction(() => document.getElementById('cardTimer').contains(
+      document.getElementById('timerStaccabile')));
+    assert.equal(await page.locator('#btnStart').innerText(), 'Pausa');
+    await page.locator('#btnStart').click();
+    assert.equal(await page.locator('#btnStart').innerText(), 'Riprendi');
+    assert.equal(await page.locator('#timerPipPlaceholder').isHidden(), true);
+    assertNoBrowserErrors(consoleErrors, pageErrors);
+  } finally {
+    await context.close();
+  }
+});
+
+test('34. il ciclo PiP non perde né inventa tempo e non produce errori', { timeout: 30_000 }, async () => {
+  const { context, page, consoleErrors, pageErrors } = await openApp();
+  try {
+    await page.evaluate(() => {
+      window.__timerTestNow = Date.now();
+      Date.now = () => window.__timerTestNow;
+    });
+    await page.locator('#pianoOggi > li').first().getByRole('button', { name: /^Lavora su / }).click();
+    const before = await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem('diarioStudioSI.v3'));
+      return Object.values(state.task).reduce((sum, item) => sum + item.trackedMinutes, 0);
+    });
+    await page.locator('#btnPip').click();
+    await page.waitForFunction(() =>
+      documentPictureInPicture.window?.document.getElementById('btnStart'));
+    await page.evaluate(() => {
+      documentPictureInPicture.window.document.getElementById('btnStart').click();
+      window.__timerTestNow += 15_000;
+      tick();
+      documentPictureInPicture.window.close();
+    });
+    await page.waitForFunction(() => document.getElementById('cardTimer').contains(
+      document.getElementById('timerStaccabile')));
+    await page.locator('#btnStart').click();
+    const after = await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem('diarioStudioSI.v3'));
+      return Object.values(state.task).reduce((sum, item) => sum + item.trackedMinutes, 0);
+    });
+    assert.equal(after - before, 0.25);
+    assertNoBrowserErrors(consoleErrors, pageErrors);
+  } finally {
+    await context.close();
+  }
+});
+
+test('35. senza Document PiP il bottone resta nascosto e il timer funziona', { timeout: 30_000 }, async () => {
+  const { context, page, consoleErrors, pageErrors } = await openApp({ senzaPip: true });
+  try {
+    assert.equal(await page.evaluate(() => 'documentPictureInPicture' in window), false);
+    assert.equal(await page.locator('#btnPip').isHidden(), true);
+    assert.equal(await page.locator('#timerPipPlaceholder').isHidden(), true);
+    // il timer deve restare pienamente utilizzabile dalla pagina
+    await page.locator('#pianoOggi > li').first().getByRole('button', { name: /^Lavora su / }).click();
+    await page.locator('#btnStart').click();
+    assert.equal(await page.locator('#btnStart').innerText(), 'Pausa');
+    await page.locator('#btnStop').click();
+    assert.equal(await page.locator('#btnStart').innerText(), 'Avvia');
+    assert.equal(await page.locator('#cardTimer').locator('#timerStaccabile').count(), 1);
     assertNoBrowserErrors(consoleErrors, pageErrors);
   } finally {
     await context.close();
