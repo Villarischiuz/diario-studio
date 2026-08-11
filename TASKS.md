@@ -459,9 +459,15 @@ Suite: **78/78** core, **30/30** browser. Righe oltre 200 caratteri: **0**.
 Modifica fatta direttamente da Claude, senza ciclo Codex: due rinomine di titolo, dentro
 l'eccezione «fix di una o due righe / rinomine banali» della regola generale.
 
+### Copia sul Desktop riallineata
+
+`D:\Desktop\diario-studio.html` sostituita con la 3.6.1, previo backup in
+`backups/diario-studio.desktop.20260811-pre-v3.6.1.html` (375.256 byte, la 3.6.0). Verificata
+identica byte per byte al file del repo: SHA1 `38a4e4535f1e7033d4fb1f3cf305176e51a7788f`,
+`APP_VERSION = "3.6.1"` in entrambi.
+
 ### Aperto
 
-- **Copia sul Desktop** `D:\Desktop\diario-studio.html`: da riallineare alla 3.6.1 (non è sotto Git).
 - **Import del JSON**: `D:\Downloads\diario-studio-2026-08-10-aggiornato.json` ancora da importare.
 - **Timer mai usato**: ritmo e metriche di tempo restano vuoti finché non viene usato.
 - **`trappola.py` di Parte 1**: contiene `elif prod != int:` — confronta un numero con il *tipo*
