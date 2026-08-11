@@ -33,3 +33,17 @@ COME VERIFICARE
 """
 
 # --- il tuo lavoro comincia qui ---
+prod=int(input("Pezzi prodotti: "))
+if prod==0:
+  print("Nessun pezzo è stato prodotto")
+else:
+  scarti=int(input("Scarti: "))
+  buoni=prod-scarti
+  perc=scarti/prod
+  print(f"Pezzi buoni prodotti: {buoni}")
+  if perc<0.02:
+    print(f"Gli scarti sono il {perc}, OK")
+  elif 0.02<=perc and perc<=0.05:
+    print(f"Gli scarti sono il {perc}, ATTENZIONE")
+  else:
+    print(f"Gli scarti sono il {perc}, FERMO")
