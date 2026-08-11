@@ -634,3 +634,35 @@ Dettaglio in `.ai-handoff/CLAUDE_REVIEW.md`.
 «facoltativo» è al singolare cablato mentre il numero accanto è calcolato: oggi legge bene perché ce
 n'è sempre uno per parte, ma diventerebbe «0/2 facoltativo» se un giorno un'altra tipologia diventasse
 facoltativa. Non corretto di proposito: pluralizzare per un caso che non esiste è complessità gratuita.
+
+## Sessione 2026-08-11 (5) — `inizio` riportato al 6 agosto, data vera
+
+Corregge la decisione presa nel ciclo 5 e registrata alla riga 239 di questo file.
+
+**Il fatto**: l'utente ha iniziato **giovedì 6 agosto 2026**. Nel ciclo 5 avevamo spostato `inizio`
+indietro al lunedì 3 per far coincidere le settimane del piano con le settimane di calendario
+(lunedì–domenica), cosa allora innocua perché non c'era ancora alcuno storico.
+
+**Perché si torna indietro**: quei 3 giorni di scarto non sono neutri. Il diario crede che sia
+passato più tempo di quello reale, quindi la settimana attesa corre più veloce dell'utente e il
+verdetto «sei avanti di N settimane» lo **sottostima**. L'utente ha dichiarato esplicitamente che le
+settimane sfasate rispetto al lunedì non sono un problema: fra le due, conta di più che il verdetto
+sia vero.
+
+**Nessuna modifica al codice.** `inizio` vive nello stato in `localStorage`, non nei sorgenti: si
+cambia da Impostazioni → «Data d'inizio» → Salva. Verificato end-to-end su un profilo pulito che il
+campo **non** impone il lunedì (l'etichetta «un lunedì» è solo un suggerimento; `btnSalvaCfg` assegna
+il valore senza validarlo), che persiste al reload e che non produce errori.
+
+Conseguenze: settimana attiva da 2 a 1; fine percorso dal 2027-09-12 al **2027-09-15**.
+
+**Da controllare al primo uso**: se esistono già settimane chiuse, verificare che cadano ancora dove
+atteso. Nel ciclo 5 la modifica era sicura perché `chiuse` e `srs` erano a zero; ora lo stato reale
+è nel browser dell'utente e non è ispezionabile da qui.
+
+### Errore mio da non ripetere
+
+In questa sessione ho letto `inizio = 2026-08-03` come "data in cui l'utente ha cominciato" e gliel'ho
+detto. È l'**ancora di calendario** scelta nel ciclo 5, non la data reale. La distinzione era scritta
+in questo file e non l'ho notata: quando un valore di stato è stato modificato deliberatamente in un
+ciclo passato, non lo si può leggere come se fosse un dato di fatto.
