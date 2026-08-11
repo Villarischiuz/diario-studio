@@ -666,3 +666,16 @@ In questa sessione ho letto `inizio = 2026-08-03` come "data in cui l'utente ha 
 detto. È l'**ancora di calendario** scelta nel ciclo 5, non la data reale. La distinzione era scritta
 in questo file e non l'ho notata: quando un valore di stato è stato modificato deliberatamente in un
 ciclo passato, non lo si può leggere come se fosse un dato di fatto.
+
+### Widget PiP confermato funzionante nell'ambiente reale
+
+11 agosto 2026, riscontro dell'utente: il timer staccato funziona sul suo Chrome, su Windows.
+
+Non era scontato e chiude il rischio residuo del ciclo 8: la finestra Document PiP era stata provata
+solo con Playwright su Chromium headless, dove `requestWindow()` risolve ma **nessuno verifica che il
+sistema operativo la tenga davvero sopra le altre finestre**. Quella parte — l'unica che conta per
+l'uso previsto, cioè restare visibile sopra VS Code — poteva essere confermata solo da lui.
+
+Resta aperta la riserva sulle notifiche di fine blocco, che vivono ancora nel documento principale.
+Si saprà se è un problema vero solo quando avrà usato il timer abbastanza da farsi sfuggire la fine
+di un blocco.
