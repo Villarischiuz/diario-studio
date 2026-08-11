@@ -268,7 +268,7 @@ test('7. import corrotto non muta lo storage; export contiene metadata', { timeo
     const chunks = [];
     for await (const chunk of stream) chunks.push(chunk);
     const payload = JSON.parse(Buffer.concat(chunks).toString('utf8'));
-    assert.equal(payload.meta.appVersion, '3.6.0');
+    assert.equal(payload.meta.appVersion, '3.6.1');
     assert.equal(payload.meta.schemaVersion, 3);
     assert.match(payload.meta.exportedAt, /^\d{4}-\d{2}-\d{2}T/);
     assertNoBrowserErrors(consoleErrors, pageErrors);

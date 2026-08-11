@@ -413,3 +413,56 @@ Verificata identica byte per byte al file del repo: SHA1 `9bc444e9cda219ece29a17
 - **Import del JSON**: l'utente deve ancora importare
   `D:\Downloads\diario-studio-2026-08-10-aggiornato.json` nella copia del Desktop.
 - **Timer mai usato**: finché resta così, ritmo e metriche di tempo restano vuoti (vedi nota sopra).
+
+## Sessione 2026-08-11 — pubblicazione su GitHub e correzione di `w2.0`
+
+### Repo pubblicato
+
+`https://github.com/Villarischiuz/diario-studio` — **pubblico**, account `Villarischiuz`, branch
+`master`, 58 file tracciati. Scelta pubblica confermata dall'utente: serve a farlo leggere a ChatGPT
+navigando l'URL, senza connettori.
+
+Controllo fatto **prima** di pubblicare: nessuna email, nessuna credenziale o token, nessun nome
+proprio nei file tracciati. Restano fuori per `.gitignore`: `.ai-handoff/`, `.Codex/`,
+`node_modules/`, `__pycache__/`. Anche `.claude/` non è tracciata.
+
+Aggiunto `README.md`: cosa fa il diario, le strutture dati (`CUR`, `FASI`, `MOOC_PARTS`, `PRINCIPI`,
+`R`, `CORSI`), le undici sezioni, i comandi, i vincoli di progetto (file singolo, offline, una sola
+chiave di `localStorage`, il tempo non si inventa, tutto reversibile) e le cose aperte.
+
+Committate anche le prime soluzioni dell'utente agli esercizi di Parte 1 (`industriale.py`,
+`trappola.py`), commit `c2968cf`.
+
+### `w2.0` corretto — chiuso il difetto aperto dal ciclo 5
+
+Il difetto era registrato a riga 248: `w2.0` si intitolava «while, **for, range**; interrompere e
+saltare iterazioni», ma le sue fonti (Parte 2 sez. 1–3 e 4, Parte 3 sez. 1 e 3, CS50P lez. 2)
+insegnano solo `while`.
+
+Verificato sul codice che le due opzioni proposte non erano davvero alternative: **`for` e `range`
+erano già coperti**, dal task `w4.2` «Iterazione definita…», la cui fonte è proprio *Parte 4,
+sezioni 4–5: Definite iteration e Print statement formatting*. Non mancava nessuna fonte da
+aggiungere: era il titolo di `w2.0` a intestarsi argomenti di un altro task.
+
+Correzione applicata in due punti, così che nulla su `for`/`range` sparisca ma finisca dove il MOOC
+lo insegna davvero:
+
+- `w2.0` → «while; interrompere e saltare iterazioni» (riga 2049)
+- `w4.2` → «Iterazione definita **(for, range)** e formattazione dell'output con f-string»
+
+Nessun test asseriva quei titoli; i conteggi **145 task / 144 fonti** sono invariati per costruzione
+(un titolo non è una fonte). `APP_VERSION` 3.6.0 → **3.6.1**, con le due asserzioni di versione
+adeguate in `tests/state-import.test.cjs` e `tests/browser/diario-browser.test.cjs`.
+
+Suite: **78/78** core, **30/30** browser. Righe oltre 200 caratteri: **0**.
+
+Modifica fatta direttamente da Claude, senza ciclo Codex: due rinomine di titolo, dentro
+l'eccezione «fix di una o due righe / rinomine banali» della regola generale.
+
+### Aperto
+
+- **Copia sul Desktop** `D:\Desktop\diario-studio.html`: da riallineare alla 3.6.1 (non è sotto Git).
+- **Import del JSON**: `D:\Downloads\diario-studio-2026-08-10-aggiornato.json` ancora da importare.
+- **Timer mai usato**: ritmo e metriche di tempo restano vuoti finché non viene usato.
+- **`trappola.py` di Parte 1**: contiene `elif prod != int:` — confronta un numero con il *tipo*
+  `int`, quindi è sempre vero. Non corretto di proposito: è l'esercizio dell'utente.
