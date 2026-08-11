@@ -1,0 +1,5 @@
+# Le fixture normative vanno confrontate byte per byte con il testo ricomposto
+# dal modello, che usa sempre \n. Con core.autocrlf=true un checkout su Windows
+# le riscriverebbe in CRLF e il confronto fallirebbe su ogni clone pulito:
+# verificato clonando il repository e vedendo cadere il test di identita'.
+tests/fixtures/** text eol=lf
