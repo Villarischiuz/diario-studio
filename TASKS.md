@@ -837,3 +837,28 @@ Nessun file dentro `conferme/` è stato modificato o spostato. Il suo hash aggre
 `722fb5967a115967a917ae2e5b23ec63abbe368ca5a2157d194a213eef9d6610`. Il `git diff --check`
 globale continua a segnalare soltanto gli spazi finali già presenti nelle due soluzioni dell'utente.
 Nessun file in `.ai-handoff/` è stato cancellato. Nessun commit, stage, stash, reset o checkout.
+
+### Commit e un difetto trovato mentre lo si preparava
+
+Copia operativa `D:\Desktop\diario-studio.html` riallineata alla 3.10.0, SHA-256 identico al
+repository. Prima di sovrascriverla e' stato verificato che fosse un mirror: differiva dal file
+corrente per una riga rimossa (la versione) e 1865 aggiunte, cioe' esattamente il ciclo 11, senza
+modifiche manuali.
+
+Commit `0e9b0c4` sul branch `ciclo-10-11-tracce-e-test`, non su master: 29 file, cicli 10 e 11
+insieme perche' toccano gli stessi punti del modello. **Le due soluzioni dell'utente in
+`conferme/parte 2` e `conferme/parte 3` sono state lasciate fuori**: sono lavoro di studio, non di
+questo ciclo.
+
+Mettendo in stage, git ha avvertito che avrebbe convertito LF in CRLF. Verificato **clonando davvero
+il repository** invece di dedurlo: su un clone pulito le fixture arrivavano con CRLF (167 CR nel .py,
+80 nel JSON) e la suite core falliva — `not ok 30, i test Python ricomposti sono identici ai dodici
+file normativi`. Causa: `core.autocrlf=true` e nessun `.gitattributes`; il blob e' LF ma il checkout
+su Windows riscrive in CRLF, mentre il modello ricompone con `\n`.
+
+E' lo stesso difetto di classe che il ciclo doveva chiudere — verde in locale, rosso su un clone
+pulito — in forma nuova. Corretto in `780dd64` con `tests/fixtures/** text eol=lf` e verificato con
+un secondo clone: **0 CR, 82/82**.
+
+Da qui in avanti: quando un test dipende da file su disco, la prova che regge su un clone pulito e'
+clonare, non ragionare sul working tree.
