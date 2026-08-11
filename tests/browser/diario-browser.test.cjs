@@ -270,7 +270,7 @@ test('7. import corrotto non muta lo storage; export contiene metadata', { timeo
     const chunks = [];
     for await (const chunk of stream) chunks.push(chunk);
     const payload = JSON.parse(Buffer.concat(chunks).toString('utf8'));
-    assert.equal(payload.meta.appVersion, '3.7.0');
+    assert.equal(payload.meta.appVersion, '3.8.0');
     assert.equal(payload.meta.schemaVersion, 3);
     assert.match(payload.meta.exportedAt, /^\d{4}-\d{2}-\d{2}T/);
     assertNoBrowserErrors(consoleErrors, pageErrors);
@@ -508,8 +508,8 @@ test('16. esercizi MOOC sono completi, persistenti e separati dagli extra', { ti
       await exercise.locator('[data-mooc-evidence]').inputValue(),
       'D:/studio/fine-parte-1.py'
     );
-    assert.match(await page.locator('#moocOverall').innerText(), /^1\/27$/);
-    assert.match(await activePart.locator('summary').innerText(), /1\/3/);
+    assert.match(await page.locator('#moocOverall').innerText(), /^1\/18 richiesti · 0\/9 facoltativi$/);
+    assert.match(await activePart.locator('summary').innerText(), /1\/2 richiesti · 0\/1 facoltativo/);
 
     await page.getByRole('tab', { name: 'Settimana', exact: true }).click();
     assert.equal(await page.locator('#extraCard').isVisible(), true);
@@ -975,6 +975,61 @@ test('35. senza Document PiP il bottone resta nascosto e il timer funziona', { t
     await page.locator('#btnStop').click();
     assert.equal(await page.locator('#btnStart').innerText(), 'Avvia');
     assert.equal(await page.locator('#cardTimer').locator('#timerStaccabile').count(), 1);
+    assertNoBrowserErrors(consoleErrors, pageErrors);
+  } finally {
+    await context.close();
+  }
+});
+
+test('36. i richiesti chiudono la parte e la trappola resta facoltativa e tracciata', { timeout: 30_000 }, async () => {
+  const { context, page, consoleErrors, pageErrors } = await openApp();
+  try {
+    await page.evaluate(() => {
+      const key = 'diarioStudioSI.v3';
+      const state = JSON.parse(localStorage.getItem(key));
+      for (const id of ['p1.consolidamento', 'p1.industriale']) {
+        state.moocPartExercises[id].status = 'done';
+        state.moocPartExercises[id].completedAt = todayIso();
+      }
+      localStorage.setItem(key, JSON.stringify(state));
+    });
+    await page.reload();
+    await page.getByRole('tab', { name: 'MOOC', exact: true }).click();
+
+    const activePart = page.locator('#moocParts > details[data-mooc-part="1"]');
+    let trap = page.locator('[data-mooc-exercise="p1.trappola"]');
+    assert.equal(await page.locator('#moocOverall').innerText(), '2/18 richiesti · 0/9 facoltativi');
+    assert.match(await activePart.locator('summary').innerText(), /2\/2 richiesti · 0\/1 facoltativo/);
+    assert.equal(await trap.locator('.extra-type').innerText(), 'TRAPPOLA NOTA · FACOLTATIVA');
+    assert.equal(await trap.locator('[data-mooc-status]').inputValue(), 'todo');
+
+    await trap.locator('[data-mooc-status]').selectOption('done');
+    trap = page.locator('[data-mooc-exercise="p1.trappola"]');
+    assert.equal(await page.locator('#moocOverall').innerText(), '2/18 richiesti · 1/9 facoltativi');
+    assert.match(await activePart.locator('summary').innerText(), /2\/2 richiesti · 1\/1 facoltativo/);
+    assert.equal(await trap.locator('[data-mooc-status]').inputValue(), 'done');
+    assertNoBrowserErrors(consoleErrors, pageErrors);
+  } finally {
+    await context.close();
+  }
+});
+
+test('37. la prossima azione ignora la trappola fatta se i richiesti sono da fare', { timeout: 30_000 }, async () => {
+  const { context, page, consoleErrors, pageErrors } = await openApp();
+  try {
+    await declareMoocViaUi(page, 4, 6);
+    await page.locator('#btnAllineaMooc').click();
+    const trap = await openMoocExercise(page, 'p4.trappola');
+    await trap.locator('[data-mooc-status]').selectOption('done');
+    await page.getByRole('tab', { name: 'Oggi', exact: true }).click();
+
+    assert.equal(
+      await page.locator('#prossimaTitolo').innerText(),
+      'Hai finito la Parte 4: fai il Consolidamento'
+    );
+    const reason = await page.locator('#oggiVuotoMsg').innerText();
+    assert.match(reason, /esercizi richiesti/);
+    assert.doesNotMatch(reason, /tre esercizi/);
     assertNoBrowserErrors(consoleErrors, pageErrors);
   } finally {
     await context.close();

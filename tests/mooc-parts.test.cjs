@@ -60,12 +60,44 @@ test('progressi MOOC vuoti hanno tre esercizi per parte e 27 complessivi', () =>
   assert.deepEqual(JSON.parse(JSON.stringify(c.moocPartProgress({}, 4))), {
     totale: 3,
     fatti: 0,
-    tentati: 0
+    tentati: 0,
+    richiesti: 2,
+    fattiRichiesti: 0
   });
   assert.deepEqual(JSON.parse(JSON.stringify(c.moocOverallProgress({}))), {
     totale: 27,
-    fatti: 0
+    fatti: 0,
+    richiesti: 18,
+    fattiRichiesti: 0
   });
+});
+
+test('solo le nove trappole reali sono esercizi facoltativi', () => {
+  const exercises = c.MOOC_PARTS.flatMap(part => part.exercises);
+  assert.equal(exercises.filter(c.esercizioFacoltativo).length, 9);
+  for (const exercise of exercises) {
+    assert.equal(c.esercizioFacoltativo(exercise), exercise.type === 'trappola', exercise.id);
+  }
+});
+
+test('i richiesti chiudono la parte e la sola trappola non avanza i richiesti', () => {
+  const requiredDone = {
+    moocPartExercises: {
+      'p4.consolidamento': { status: 'done' },
+      'p4.industriale': { status: 'done' },
+      'p4.trappola': { status: 'todo' }
+    }
+  };
+  const complete = c.moocPartProgress(requiredDone, 4);
+  assert.equal(complete.fattiRichiesti, complete.richiesti);
+  assert.equal(complete.fatti, 2);
+
+  const trapOnly = {
+    moocPartExercises: {
+      'p4.trappola': { status: 'done' }
+    }
+  };
+  assert.equal(c.moocPartProgress(trapOnly, 4).fattiRichiesti, 0);
 });
 
 test('moocPartExercises restituisce copie indipendenti dal dato normativo', () => {

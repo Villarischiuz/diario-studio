@@ -5742,7 +5742,7 @@ const PRINCIPI = [
   },
 ];
 
-const APP_VERSION = "3.7.0",
+const APP_VERSION = "3.8.0",
   SCHEMA_VERSION = 3,
   PERSIST_MS = 45000,
   MAX_TASK_MINUTES = 6000,
@@ -7959,6 +7959,12 @@ function moocPartExercises(n) {
   const part = moocPartByNumber(n);
   return part ? part.exercises.map(clone) : [];
 }
+// Le trappole servono a capire, non a produrre un artefatto:
+// si contano a parte e non bloccano la chiusura di una parte.
+const TIPI_ESERCIZIO_FACOLTATIVI = ["trappola"];
+function esercizioFacoltativo(exercise) {
+  return TIPI_ESERCIZIO_FACOLTATIVI.includes((exercise || {}).type);
+}
 function moocPartForWeek(n) {
   return MOOC_PARTS.filter((part) => part.weeks.includes(Number(n))).map(clone);
 }
@@ -7982,16 +7988,30 @@ function moocPartProgress(state, n) {
     fatti = states.filter((item) => item.status === "done").length,
     tentati = states.filter(
       (item) => item.status !== "todo" || String(item.evidence || item.note || "").trim(),
+    ).length,
+    richiesti = exercises.filter((exercise) => !esercizioFacoltativo(exercise)).length,
+    fattiRichiesti = states.filter(
+      (item, index) => !esercizioFacoltativo(exercises[index]) && item.status === "done",
     ).length;
-  return { totale: exercises.length, fatti, tentati };
+  return { totale: exercises.length, fatti, tentati, richiesti, fattiRichiesti };
 }
 function moocOverallProgress(state) {
   const exercises = MOOC_PARTS.flatMap((part) => part.exercises),
     fatti = exercises.filter(
       (exercise) =>
         (((state || {}).moocPartExercises || {})[exercise.id] || {}).status === "done",
+    ).length,
+    requiredExercises = exercises.filter((exercise) => !esercizioFacoltativo(exercise)),
+    fattiRichiesti = requiredExercises.filter(
+      (exercise) =>
+        (((state || {}).moocPartExercises || {})[exercise.id] || {}).status === "done",
     ).length;
-  return { totale: exercises.length, fatti };
+  return {
+    totale: exercises.length,
+    fatti,
+    richiesti: requiredExercises.length,
+    fattiRichiesti,
+  };
 }
 function normalizeMoocPosition(value) {
   if (!value || typeof value !== "object" || Array.isArray(value))
@@ -8918,16 +8938,18 @@ function nextStudyAction(activeWeek) {
       button: "Allinea adesso",
     };
   const part = moocPartByNumber(position.parte),
-    exerciseStates = part && part.exercises.map((exercise) =>
-      (S.moocPartExercises[exercise.id] || {}).status || "todo"),
+    requiredExercises = part && part.exercises.filter(
+      (exercise) => !esercizioFacoltativo(exercise),
+    ),
     consolidationDue = part && position.sezione === part.sections.length &&
-      exerciseStates.every((status) => status === "todo");
+      requiredExercises.every((exercise) =>
+        ((S.moocPartExercises[exercise.id] || {}).status || "todo") === "todo");
   if (consolidationDue)
     return {
       kind: "consolidation",
       part: part.part,
       title: "Hai finito la Parte " + part.part + ": fai il Consolidamento",
-      reason: "Hai raggiunto l’ultima sezione e i tre esercizi di fine parte sono ancora da fare.",
+      reason: "Hai raggiunto l’ultima sezione e gli esercizi richiesti di fine parte sono ancora da fare.",
       button: "Apri gli esercizi",
     };
   const week = weekByNumber(activeWeek),
@@ -9199,7 +9221,9 @@ function renderMooc() {
     pending.length + " task coperti";
   $("#btnAllineaMooc").disabled = pending.length === 0;
   $("#btnAnnullaAllineamento").disabled = !S.allineamenti.length;
-  $("#moocOverall").textContent = overall.fatti + "/" + overall.totale;
+  $("#moocOverall").textContent = overall.fattiRichiesti + "/" + overall.richiesti +
+    " richiesti · " + (overall.fatti - overall.fattiRichiesti) + "/" +
+    (overall.totale - overall.richiesti) + " facoltativi";
   $("#moocActiveParts").textContent = connected.length
     ? "Settimana attiva S" + activeWeek + " · " +
       connected.map((part) => "Parte " + part.part).join(" · ")
@@ -9207,13 +9231,16 @@ function renderMooc() {
   host.innerHTML = "";
   MOOC_PARTS.forEach((part) => {
     const progress = moocPartProgress(S, part.part),
+      facoltativi = progress.totale - progress.richiesti,
+      fattiFacoltativi = progress.fatti - progress.fattiRichiesti,
       details = document.createElement("details");
     details.className = "card";
     details.dataset.moocPart = part.part;
     details.open = connectedNumbers.has(part.part) || openParts.has(part.part);
     details.innerHTML = `<summary><b>Parte ${part.part} — ${esc(part.title)}</b> \
 <span class="small muted">${part.weeks.map((week) => "S" + week).join(" · ")} · \
-${progress.fatti}/${progress.totale}</span></summary>\
+${progress.fattiRichiesti}/${progress.richiesti} richiesti · \
+${fattiFacoltativi}/${facoltativi} facoltativo</span></summary>\
 <div class="small" style="margin-top:.8rem"><b>Cosa copre</b><ul>\
 ${part.sections.map((section) => `<li>${esc(section)}</li>`).join("")}</ul>\
 <p><b>Nuovo qui</b> · ${esc(part.newHere)}</p>\
@@ -9229,7 +9256,8 @@ ${part.sections.map((section) => `<li>${esc(section)}</li>`).join("")}</ul>\
         exercise.type === "industriale" ? "industrial" : exercise.type;
       article.dataset.moocExercise = exercise.id;
       article.innerHTML = `<div class="extra-head"><p class="extra-type">\
-${esc(exercise.label)}</p><span>${statusBadge(saved.status)}</span></div>\
+${esc(exercise.label)}${esercizioFacoltativo(exercise) ? " · facoltativa" : ""}</p>\
+<span>${statusBadge(saved.status)}</span></div>\
 <p class="extra-prompt">${esc(exercise.prompt)}</p>\
 <div class="extra-meta"><span><b>Vincoli</b> · ${esc(exercise.constraints)}</span>\
 <span><b>Riuscito quando</b> · ${esc(exercise.success)}</span>\

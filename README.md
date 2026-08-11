@@ -58,8 +58,8 @@ Non serve altro. Per lo sviluppo:
 
 ```bash
 npm install          # solo playwright e prettier, per i test
-npm test             # suite core — 78 test
-npm run test:browser # suite end-to-end su browser reale — 35 test
+npm test             # suite core — 80 test
+npm run test:browser # suite end-to-end su browser reale — 37 test
 ```
 
 Richiede Node 22+ (sviluppato su v22.20.0).
@@ -77,7 +77,7 @@ Sono vincoli veri, verificati dai test a ogni ciclo — non buone intenzioni:
   un task allineato risulta fatto con zero minuti, e le metriche di ritmo restano oneste.
 - **Ogni operazione distruttiva è reversibile** e lo dichiara prima di eseguire.
 
-Versione corrente: `APP_VERSION = 3.7.0`, `SCHEMA_VERSION = 3`.
+Versione corrente: `APP_VERSION = 3.8.0`, `SCHEMA_VERSION = 3`.
 
 ## Come è stato costruito
 

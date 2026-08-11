@@ -577,3 +577,60 @@ Da fare: **9 trappole** (una per parte) da richieste a facoltative, conteggi sep
 richiesti + 9 facoltativi** invece di 27 secchi, trappola comunque visibile e spuntabile — l'utente
 le farà lo stesso — e testo della regola adeguato. Il test `mooc-parts.test.cjs` assere la forma
 esatta di `moocPartProgress`: quel letterale andrà adeguato e dichiarato.
+
+## Sessione 2026-08-11 (4) — ciclo 9: le trappole diventano facoltative
+
+### Fatto
+
+Le **9 trappole** (una per parte) non entrano più nel rapporto che decide se una parte è chiusa. Una
+parte legge come completa con `consolidamento` e `industriale` fatti.
+
+- Sorgente unica della nozione: `TIPI_ESERCIZIO_FACOLTATIVI = ["trappola"]` e
+  `esercizioFacoltativo(exercise)`, dentro CORE. **Niente `optional: true` ripetuto nove volte**:
+  sarebbe la stessa verità scritta nove volte e nove occasioni di divergere.
+- `moocPartProgress` e `moocOverallProgress` guadagnano `richiesti` e `fattiRichiesti`. I campi
+  vecchi `totale`/`fatti` **restano e continuano a contare tutti e 27**: descrivono ancora una realtà
+  utile, e non vanno falsati per far funzionare un altro numero.
+- A schermo: `2/18 richiesti · 0/9 facoltativi` in testa, `2/2 richiesti · 0/1 facoltativo` per
+  parte, e la card della trappola marcata «facoltativa» — altrimenti non si saprebbe quale delle tre
+  non pesa.
+- La trappola resta **visibile, spuntabile e tracciata**: l'utente ha detto che la farà comunque.
+
+`APP_VERSION` 3.7.0 → **3.8.0**, `SCHEMA_VERSION` invariato a 3: nessuna migrazione, i dati salvati
+non si toccano. Suite core 78 → **80**, browser 35 → **37**.
+
+### Difetto latente corretto insieme
+
+Trovato pianificando, indipendente dalla richiesta: la regola di «Cosa faccio adesso» scattava solo
+se **tutti e tre** gli esercizi erano `todo`. Bastava fare la sola trappola perché il diario smettesse
+di proporre il consolidamento, pur essendo i richiesti ancora aperti. Ora guarda i soli richiesti.
+Verificato da me: con la sola trappola fatta la prossima azione è ancora `consolidation`, e il testo
+non dice più «tre».
+
+### Fase 3 — revisione: APPROVATO, con una correzione mia
+
+Codex aveva aggiunto uno **spazio in testa alle righe di continuazione** di due template literal. In
+un template `\` a fine riga toglie il ritorno a capo ma **non** l'indentazione, che finisce nei nodi
+di testo: `" Trappola nota · facoltativa"`, `"... ·  0/2 richiesti"`. L'HTML collassa gli spazi,
+quindi a schermo non si vedeva e nessun test lo intercettava — usano `innerText`, che normalizza.
+Rimossi; `textContent` ora è pulito.
+
+Verificato di mio: criterio della sorgente unica (fuori dai dati, `"trappola"` compare **solo** nella
+costante); i facoltativi sono *tutti e soli* le trappole; 18 richiesti su 27; curriculum e schema
+invariati.
+
+**Un mio controllo era inconcludente**, non il codice: avevo provato il ramo del consolidamento senza
+prima allineare i task, quindi vinceva la priorità «allinea» e non ci si arrivava mai. Rifatto
+premendo prima «Allinea adesso».
+
+Due osservazioni di Codex accolte: che «riesporta identico» non può voler dire byte per byte (un
+import aggiorna `appVersion`, un export rigenera `exportedAt`) — il criterio 7 del mio piano era
+formulato male; e la dichiarazione trasparente di una sua sonda sbagliata, rifatta.
+
+Dettaglio in `.ai-handoff/CLAUDE_REVIEW.md`.
+
+### Riserva registrata
+
+«facoltativo» è al singolare cablato mentre il numero accanto è calcolato: oggi legge bene perché ce
+n'è sempre uno per parte, ma diventerebbe «0/2 facoltativo» se un giorno un'altra tipologia diventasse
+facoltativa. Non corretto di proposito: pluralizzare per un caso che non esiste è complessità gratuita.

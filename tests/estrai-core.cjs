@@ -35,7 +35,7 @@ function loadCore() {
     'applyAdaptiveRecommendation', 'undoLastAdaptiveRevision',
     'personalizedMinutes', 'MOOC_PARTS', 'moocPartByNumber',
     'moocPartExercises', 'moocPartForWeek', 'emptyMoocExerciseState',
-    'moocPartProgress', 'moocOverallProgress', 'moocSourceRequirement',
+    'esercizioFacoltativo', 'moocPartProgress', 'moocOverallProgress', 'moocSourceRequirement',
     'taskMoocRequirement', 'requisitoSoddisfatto', 'taskCopertoDaMooc',
     'moocPhaseTasks', 'moocProgressStats', 'settimanaAttesaPerPosizione',
     'applyMoocAlignment', 'undoLastMoocAlignment', 'moocFileUrl'
